@@ -144,7 +144,7 @@ dialog::backdrop{background:#000a}
 
 <script>
 /* Finder butik, beløb, dato osv. i den læste tekst. Finder den ikke noget sikkert, foreslår den ingenting. */
-const CHAINS=[['Dagligvarer','Netto,Føtex,Bilka,Rema 1000,Lidl,Aldi,Meny,SuperBrugsen,Kvickly,Coop 365,Irma,Spar,Min Købmand,Løvbjerg,Dagli\'Brugsen'],['Elektronik','Elgiganten,Power,Proshop,Humac,Komplett,Fona,Expert'],['Hvidevarer','Skousen,Whiteaway,Punkt1'],['Bolig og have','Kop & Kande,Imerco,IKEA,JYSK,Ilva,Bahne,Søstrene Grene,Flying Tiger,Plantorama,Sinnerup,Harald Nyborg,Inspiration'],['Værktøj','Bauhaus,Silvan,Jem & Fix,XL-BYG,STARK,Davidsen,Biltema,Thansen,Bygma'],['Sport og fritid','Sportmaster,Intersport,Sport 24,Spejder Sport,Friluftsland,Fri BikeShop'],['Tøj og sko','H&M,Magasin,Salling,Zalando,Matas,Bestseller,Skoringen,Zara,Tøjeksperten,Kaufmann,Name It'],['Børn','BR,Legekæden,Babysam,LEGO']];
+const CHAINS=[['Andet','DSB'],['Dagligvarer','Circle K,Q8,Shell,7-Eleven,Netto,Føtex,Bilka,Rema 1000,Lidl,Aldi,Meny,SuperBrugsen,Kvickly,Coop 365,Irma,Spar,Min Købmand,Løvbjerg,Dagli\'Brugsen'],['Elektronik','Elgiganten,Power,Proshop,Humac,Komplett,Fona,Expert'],['Hvidevarer','Skousen,Whiteaway,Punkt1'],['Bolig og have','Kop & Kande,Imerco,IKEA,JYSK,Ilva,Bahne,Søstrene Grene,Flying Tiger,Plantorama,Sinnerup,Harald Nyborg,Inspiration'],['Værktøj','Bauhaus,Silvan,Jem & Fix,XL-BYG,STARK,Davidsen,Biltema,Thansen,Bygma'],['Sport og fritid','Sportmaster,Intersport,Sport 24,Spejder Sport,Friluftsland,Fri BikeShop'],['Tøj og sko','H&M,Magasin,Salling,Zalando,Matas,Bestseller,Skoringen,Zara,Tøjeksperten,Kaufmann,Name It'],['Børn','BR,Legekæden,Babysam,LEGO']];
 const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
 function parseBon(text,now){
  const L=text.split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean),low=L.map(s=>s.toLowerCase());
@@ -152,29 +152,35 @@ function parseBon(text,now){
  const dates=s=>{const o=[];let m;for(const r=/(?<!\d)(\d{4})[-./](\d\d)[-./](\d\d)(?!\d)/g;m=r.exec(s);)o.push(mk(m[1],m[2],m[3]));
   for(const r=/(?<![\d.,-])(\d{1,2}) ?[-./] ?(\d{1,2}) ?[-./] ?(20\d\d|\d\d)(?!\d)/g;m=r.exec(s);)o.push(mk(m[3],m[2],m[1]));
   for(const r=/(\d{1,2})\.? ?(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)[a-z]*\.? ?(20\d\d)/gi;m=r.exec(s);)o.push(mk(m[3],MON.indexOf(m[2].toLowerCase())+1,m[1]));return o.filter(Boolean)};
- const money=s=>[...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[. ]\d{3})+|\d+) ?[,.] ?(\d\d)(?![\d%]|[.,]\d)/g)].map(m=>({n:+(m[1].replace(/[. ]/g,'')+'.'+m[2]),i:m.index}));
+ const money=s=>[...s.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+) ?(?:kr\b\.?|,-)/gi)].map(m=>({n:+m[1].replace(/\./g,''),i:m.index})).concat([...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[. ]\d{3})+|\d+) ?[,.] ?(\d\d)(?![\d%]|[.,]\d)/g)].map(m=>({n:+(m[1].replace(/[. ]/g,'')+'.'+m[2]),i:m.index}))).sort((a,b)=>a.i-b.i);
  const ret=/bytte(?!penge)|retur|fortryd|ombyt/,exclT=/moms|byttepenge|retur|rabat|sub|spar|antal|point|bonus|afrund|heraf|ekskl|excl/;
  let amount=null,cut=L.length;
- for(const re of[/at betale|til betaling|beløb i alt|total ?beløb/,/\btota[l1i]\b|\bi ?alt\b|\bialt\b/,/\bsum\b|\bbeløb\b/,/dankort|visa|master ?card|mobile ?pay|kontant|\bkort\b/]){
+ for(const re of[/at betale|[aà] payer|til betaling|beløb i alt|total ?beløb/,/\btota[l1i]\b|\bi ?alt\b|\bialt\b/,/\bsum\b|\bbeløb\b/,/dankort|visa|master ?card|mobile ?pay|kontant|\bkort\b|betaling|^køb\b/]){
   const hit=[];low.forEach((s,i)=>{if(!re.test(s)||exclT.test(s)||dates(s).length)return;let m=money(s);if(!m.length&&i+1<L.length&&!/[a-zæøå]{3}/i.test(L[i+1].replace(/dkk|kr/gi,'')))m=money(L[i+1]);if(m.length)hit.push([m.at(-1).n,i])});
   if(hit.length){const h=hit.reduce((a,b)=>b[0]>a[0]?b:a);amount??=h[0];cut=Math.min(cut,hit[0][1])}
   if(amount!=null&&re.source.includes('sum'))break}
  let date=null,returnBy=null;
  for(let i=0;i<L.length&&!date;i++)if(!ret.test(low[i]))date=dates(L[i]).find(d=>d<=now)||null;
+ if(low.some(s=>ret.test(s)||/refunder/.test(s)))for(let i=0;i<L.length&&!returnBy;i++)if(/frem til|indtil|senest/.test(low[i]))returnBy=dates(L[i]+' '+(L[i+1]||'')).find(x=>!date||x>date)||null;
  low.forEach((s,i)=>{if(returnBy||!ret.test(s))return;const t=s+' '+(low[i+1]||''),d=dates(t).find(x=>!date||x>date),n=/(\d{1,3}) ?dage/.exec(t);
   if(d)returnBy=d;else if(n&&date&&+n[1]<=366)returnBy=new Date(date.getFullYear(),date.getMonth(),date.getDate()+ +n[1])});
  const norm=s=>s.toLowerCase().replace(/[^a-zæøå0-9&]/g,' ').replace(/ +/g,' '),all=L.map(s=>' '+norm(s)+' ');
  let store=null,cat=null;
  out:for(const n of[8,L.length])for(let i=0;i<Math.min(n,L.length);i++)for(const[c,names]of CHAINS)for(const x of names.split(',')){if(n>8&&x.length<5)continue;if(all[i].includes(' '+norm(x).trim()+' ')){store=x;cat=c;break out}}
+ if(/kop.{0,6}kande/i.test(text)){store='Kop & Kande';cat='Bolig og have'}
+ else if(/\bdsb\b/i.test(text)){store='DSB';cat='Andet'}
+ if(!store){const k=low.findIndex(s=>/\b(rue|place|avenue)\b|[a-zæøå](vej|gade|gaden|vejen|torv|bænken) \d|\b\d{4,5} [a-zæøå]{3}/.test(s));
+  if(k>0){const t=(L[k-1].match(/[A-ZÆØÅa-zæøåé&'´-]+/g)||[]).filter(t=>/^([A-ZÆØÅ'´&-]{4,}|[A-ZÆØÅ][a-zæøåé]{2,})$/.test(t)).join(' ');if(t.length>3)store=t.replace(/^[^A-ZÆØÅ]+/i,'').slice(0,60)}}
  store??=(()=>{const s=L.slice(0,5).find(s=>(s.match(/[a-zæøå]/gi)||[]).length>=4&&(s.match(/[a-zæøå ]/gi)||[]).length/s.length>.7&&!/kvittering|bon\b|velkommen|tlf|telefon|cvr|www|faktura|\.dk|kopi/i.test(s));
   return s?(s===s.toUpperCase()?s.toLowerCase().replace(/(^|[ -])([a-zæøå])/g,(m,a,b)=>a+b.toUpperCase()):s).slice(0,60):null})();
- const items=[];for(let i=0;i<cut;i++){const m=money(L[i]);if(!m.length||exclT.test(low[i])||dates(L[i]).length||/tlf|cvr|pant|total|i alt/.test(low[i]))continue;
-  const nm=L[i].slice(0,m[0].i).replace(/\b(kr|dkk)\b\.?/gi,'').replace(/^\d+ ?(x|stk\.?) ?/i,'').replace(/[^\wæøåÆØÅ)"]+$/,'').trim();
-  if((nm.match(/[a-zæøå]/gi)||[]).length>=3)items.push([nm,m.at(-1).n,L[i]]);
-  else if(m.length>1&&i&&!money(L[i-1]).length&&/[a-zæøå]{3}/i.test(L[i-1])&&!exclT.test(low[i-1])&&!dates(L[i-1]).length)items.push([L[i-1],m.at(-1).n,L[i-1]+', '+L[i]])}
+ const items=[];const clip=n=>n.replace(/^.*?\b\d+[.,]00 (?=[a-zæøåé])/i,'').replace(/^(\S{1,2} )+/,'').replace(/( \S)+$/,'');
+ for(let i=0;i<cut;i++){if(/^.{0,12}\b(total|i alt)\b/.test(low[i]))break;const line=L[i].replace(/^.{0,14}?\b\d{1,2}[.,]00 (?=[a-zæøåé])/i,''),m=money(line);if(!m.length||exclT.test(low[i])||dates(L[i]).length||/tlf|cvr|pant|total|i alt|betal|payer/.test(low[i]))continue;
+  const nm=line.slice(0,m[0].i).replace(/\b(kr|dkk)\b\.?/gi,'').replace(/^\d+[.,]00 /,'').replace(/^\d+ ?(x|stk\.?) ?/i,'').replace(/[^\wæøåÆØÅ)"]+$/,'').trim();
+  if((nm.match(/[a-zæøå]/gi)||[]).length>=3)items.push([clip(nm),m.at(-1).n,L[i]]);
+  else if(m.length>1&&i&&!money(L[i-1]).length&&/[a-zæøå]{3}/i.test(L[i-1])&&!exclT.test(low[i-1])&&!dates(L[i-1]).length)items.push([clip(L[i-1]),m.at(-1).n,L[i-1]+', '+L[i]])}
  const top=items.slice().sort((a,b)=>b[1]-a[1])[0];
- const no=/(?:bon|ordre|faktura|kvittering|trans)[a-zæøå]*[. ]*(?:nr|nummer|no)?[.: #]*([a-z]{0,3}\d{3,})/i.exec(text)?.[1]||null;
- return{store,cat,amount,currency:/\bEUR\b|€/.test(text)?'EUR':/\bSEK\b/.test(text)?'SEK':/\bNOK\b/.test(text)?'NOK':'DKK',date:date&&iso(date),returnBy:returnBy&&iso(returnBy),desc:top?(/[a-zæøå]/.test(top[0])||/\d/.test(top[0])?top[0]:top[0].charAt(0)+top[0].slice(1).toLowerCase()).slice(0,50)+(items.length>1?' m.m.':''):null,items:items.map(x=>x[2]).join('\n')||null,no,warrantyMonths:null};
+ const no=/booking-?kode[: ]*([A-Z0-9]{5,8})/i.exec(text)?.[1]||/(?:bon|ordre|faktura|kvittering|trans)[a-zæøå]*[. ]*(?:nr|nummer|no)?[.: #]*([a-z]{0,3}\d{3,})/i.exec(text)?.[1]||null;
+ return{store,cat,amount,currency:/\bEUR\b|€|\bsiret\b|[aà] payer/i.test(text)?'EUR':/\bSEK\b/.test(text)?'SEK':/\bNOK\b/.test(text)?'NOK':'DKK',date:date&&iso(date),returnBy:returnBy&&iso(returnBy),desc:store==='DSB'?'Togbillet':top?(/[a-zæøå]/.test(top[0])||/\d/.test(top[0])?top[0]:top[0].charAt(0)+top[0].slice(1).toLowerCase()).slice(0,50)+(items.length>1?' m.m.':''):null,items:items.map(x=>x[2]).join('\n')||null,no,warrantyMonths:null};
 }
 /* Forbindelse til Dropbox. Alt gemmes i mappen "Kvitteringer": billeder i selve mappen, oplysninger i undermappen "Data". */
 const HERE=location.origin+location.pathname,RPC='https://api.dropboxapi.com/2/',CONTENT='https://content.dropboxapi.com/2/',TOKEN='https://api.dropboxapi.com/oauth2/token',DIR='/Kvitteringer',DATA=DIR+'/Data';
@@ -229,12 +235,26 @@ const OD=(()=>{
 })();
 /* Aflæsning på selve telefonen. Billedet sendes ikke til nogen aflæsningstjeneste. */
 const OCR={w:null,async lib(){if(!window.Tesseract)await new Promise((y,n)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';s.onload=y;s.onerror=()=>{s.remove();n(new Error('net'))};document.head.append(s)});
-  return this.w??=Tesseract.createWorker('dan',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/dan@1.0.0/4.0.0_best_int'}).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'1'});return w},e=>{this.w=null;throw e})},
+  return this.w??=Tesseract.createWorker('dan',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/dan@1.0.0/4.0.0_best_int'}).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return w},e=>{this.w=null;throw e})},
  async clean(blob){const u=URL.createObjectURL(blob),im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}
-  const k=Math.min(2,Math.max(1,1100/im.naturalWidth),3000/im.naturalHeight),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;return c};
-  const c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);const s=mk(Math.max(2,w>>5),Math.max(2,h>>5)),g=s.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,s.width,s.height);
-  const b=mk(w,h),y=b.getContext('2d',{willReadFrequently:true});y.drawImage(s,0,0,w,h);const A=x.getImageData(0,0,w,h),B=y.getImageData(0,0,w,h).data,a=A.data;
-  for(let i=0;i<a.length;i+=4){const v=(a[i]*3+a[i+1]*6+a[i+2])/10,z=(B[i]*3+B[i+1]*6+B[i+2])/10;let q=v/(z||1)*225;q=q>205?255:q<90?0:(q-90)*2.2;a[i]=a[i+1]=a[i+2]=q}x.putImageData(A,0,0);return c},
+  const mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';return[c,x]};
+  const IW=im.naturalWidth,IH=im.naturalHeight,sw=200,sh=Math.max(1,Math.round(200*IH/IW)),[,sx]=mk(sw,sh);sx.drawImage(im,0,0,sw,sh);
+  /* Find papiret: det største sammenhængende lyse område */
+  const d=sx.getImageData(0,0,sw,sh).data,N=sw*sh,g=new Float32Array(N);for(let i=0;i<N;i++)g[i]=d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1;
+  const T=Math.max(110,Float32Array.from(g).sort()[Math.floor(N*.95)]*.62),m=new Uint8Array(N);
+  for(let i=0;i<N;i++){const r=d[i*4],q=d[i*4+1],b=d[i*4+2];m[i]=g[i]>T&&Math.max(r,q,b)-Math.min(r,q,b)<75?1:0}
+  let best={n:0};for(let i=0;i<N;i++){if(!m[i])continue;const st=[i],o={n:0,a:sw,b:sh,c:0,e:0};m[i]=0;
+   while(st.length){const p=st.pop(),x=p%sw,y=p/sw|0;o.n++;o.a=Math.min(o.a,x);o.c=Math.max(o.c,x);o.b=Math.min(o.b,y);o.e=Math.max(o.e,y);
+    for(const[X,Y]of[[x-1,y],[x+1,y],[x,y-1],[x,y+1],[x-1,y-1],[x+1,y+1],[x-1,y+1],[x+1,y-1]])if(X>=0&&Y>=0&&X<sw&&Y<sh&&m[Y*sw+X]){m[Y*sw+X]=0;st.push(Y*sw+X)}}
+   if(o.n>best.n)best=o}
+  let X=0,Y=0,W=IW,H=IH;if(best.n>N*.15){const k=IW/sw;X=Math.max(0,(best.a-2)*k);Y=Math.max(0,(best.b-2)*k);W=Math.min(IW,(best.c+3)*k)-X;H=Math.min(IH,(best.e+3)*k)-Y}
+  const w=Math.round(Math.min(1400,3600*W/H)),h=Math.round(w*H/W),[c,x]=mk(w,h);x.drawImage(im,X,Y,W,H,0,0,w,h);
+  /* Udjævn skygger: divider med papirets lyshed uden tekst */
+  const a=w>>2,b=h>>2,[s,sc]=mk(a,b);sc.drawImage(c,0,0,a,b);const S=sc.getImageData(0,0,a,b),p=S.data;let v=new Float32Array(a*b);for(let i=0;i<a*b;i++)v[i]=p[i*4]*.3+p[i*4+1]*.6+p[i*4+2]*.1;
+  const pass=(src,f)=>{for(const hor of[1,0]){const out=new Float32Array(a*b);for(let y=0;y<b;y++)for(let x=0;x<a;x++){let acc=f===0?0:f>0?0:255,n=0;for(let k=-6;k<=6;k++){const X=hor?x+k:x,Y=hor?y:y+k;if(X<0||Y<0||X>=a||Y>=b)continue;const q=src[Y*a+X];acc=f===0?acc+q:f>0?Math.max(acc,q):Math.min(acc,q);n++}out[y*a+x]=f===0?acc/n:acc}src=out}return src};
+  v=pass(pass(pass(v,1),-1),0);for(let i=0;i<a*b;i++){p[i*4]=p[i*4+1]=p[i*4+2]=v[i];p[i*4+3]=255}sc.putImageData(S,0,0);
+  const[,bx]=mk(w,h);bx.drawImage(s,0,0,w,h);const A=x.getImageData(0,0,w,h),B=bx.getImageData(0,0,w,h).data,z=A.data;
+  for(let i=0;i<z.length;i+=4){const q=Math.min(255,(z[i]*.3+z[i+1]*.6+z[i+2]*.1)/(B[i]||1)*255);z[i]=z[i+1]=z[i+2]=(q-60)*255/175}x.putImageData(A,0,0);return c},
  async read(blobs){const w=await this.lib();let t='';for(const b of blobs)t+=(await w.recognize(await this.clean(b))).data.text+'\n';return t}};
 window.claude={use:async n=>({db:OD.db,assets:OD.assets,sample:Object.assign(()=>{},{limits:async()=>({images:{maxCount:9}}),json:async(_,o)=>{const t=await OCR.read(o.images);if(!t.trim())throw{code:'image_rejected'};return parseBon(t,new Date())}}),downloads:{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}})[n]||null};
 {
