@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8">
+<title>Mine kvitteringer</title>
+<meta name="theme-color" content="#005ca9">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kvitteringer"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&family=Sometype+Mono:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#005ca9;--on:#fff;--paper:#004f93;--ink:#fff;--dim:#d6e6f5;--line:#4d8cc4;--red:#ffd0cc;--field:#003f77;--btn:#fff;--btnt:#004a88;--mono:"Sometype Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{min-height:46px;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;background:var(--field);color:var(--ink)}
+.main{background:var(--btn);color:var(--btnt)}
+:focus-visible,.btn:focus-within{outline:3px solid #ffd21f;outline-offset:2px}
+.wrap{max-width:680px;margin:auto;padding:0 16px}
+.err{color:var(--red);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.hd{display:flex;align-items:center;gap:8px;}
+header.wrap{padding-top:16px;color:var(--on)}
+h1{font-size:34px;line-height:1.05;margin:0;flex:1}
+#q{width:100%;height:50px;margin:14px 0 10px;border:0;border-radius:10px;padding:0 16px;background:var(--paper);color:var(--ink)}
+#chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:3px 16px;scrollbar-width:none}
+#chips button{flex:none;min-height:44px;padding:6px 14px;background:transparent;color:var(--on);box-shadow:inset 0 0 0 2px var(--on)}
+#chips button[aria-pressed=true]{background:var(--btn);color:var(--btnt)}
+</style>
+<header class="wrap">
+<div class="hd"><h1>Mine kvitteringer</h1></div>
+<input id="q" type="search" placeholder="Søg butik, vare, beløb eller dato" aria-label="Søg i kvitteringer">
+<div id="chips" role="group" aria-label="Filter"></div>
+</header>
+<style>
+main{padding-top:16px!important;padding-bottom:130px!important}
+.bon{background:var(--paper);padding:20px 18px 26px;--z:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/14px 8px repeat-x;filter:drop-shadow(0 3px 0 #0002);clip-path:none}
+.bon::before,.bon::after{content:"";display:block;height:8px;margin:-28px -18px 20px;background:linear-gradient(45deg,var(--paper) 5px,#0000 0) 0 0/14px 8px repeat-x,linear-gradient(-45deg,var(--paper) 5px,#0000 0) 0 0/14px 8px repeat-x}
+.bon::after{margin:26px -18px -34px;transform:scaleY(-1)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px dashed var(--line);padding-bottom:10px}
+.top select{border:0;background:transparent;min-height:44px;font-weight:600;font-size:16px}
+#list{list-style:none;margin:0;padding:0}
+#list button{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:none;border-radius:0;padding:14px 0;border-bottom:1px dashed var(--line);font-weight:400;align-items:start}
+#list img,.noimg{grid-row:1/4;width:52px;height:66px;object-fit:cover;object-position:top;background:var(--field);border-radius:4px}
+#list b{font-size:18px;overflow-wrap:anywhere}#list .amt{font:700 17px var(--mono);white-space:nowrap}
+#list .d{grid-column:2/4;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .s{grid-column:2/4;font-size:14px;font-weight:600}.warn{color:var(--red)}
+.sum{display:flex;justify-content:space-between;gap:12px;font:700 18px var(--mono);padding-top:16px}
+#empty{padding:26px 0 14px}#empty h2{font-size:25px;line-height:1.1;margin:0 0 8px}#empty p{margin:0;color:var(--dim)}
+#csv{background:transparent;color:var(--on);text-decoration:underline;margin:24px auto 0;display:block}
+.bar{position:fixed;inset:auto 0 0;background:var(--bg);padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px));z-index:2}
+.bar .wrap{display:grid;grid-template-columns:3fr 2fr;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;position:relative;min-height:54px;text-align:center}
+.btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.btn svg{width:23px;flex:none}.bar .alt{background:var(--paper)}
+</style>
+<main class="wrap">
+<section class="bon">
+<div class="top"><span id="count" role="status">Henter …</span><select id="sort" aria-label="Sortering"><option value="new">Nyeste først</option><option value="exp">Frist udløber først</option><option value="amt">Dyreste først</option></select></div>
+<p id="msg" class="err" role="alert" hidden></p>
+<ul id="list"></ul>
+<div id="empty" hidden><h2></h2><p></p></div>
+<div id="sum"></div>
+</section>
+<button id="csv" hidden>Hent listen som regneark (CSV)</button>
+<button id="out" style="background:none;color:var(--on);display:block;margin:4px auto">Log ud</button>
+</main>
+<style>
+#setup{position:fixed;inset:0;z-index:5;overflow-y:auto;background:var(--bg);color:var(--on)}#setup .wrap{padding-top:36px;padding-bottom:48px}
+#setup h1{margin-bottom:10px}#setup p{margin:0 0 16px}#setup .bon{color:var(--ink);margin-top:20px}#setup ol{padding-left:22px;margin:0 0 18px}#setup li{margin-bottom:10px}
+#setup code{font:500 14px var(--mono);background:var(--field);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}#go,#log{width:100%;min-height:54px}
+</style>
+<section id="setup" hidden><div class="wrap"><h1>Mine kvitteringer</h1>
+<p id="serr" class="err" role="alert" hidden></p>
+<div id="slog" hidden><p>Log ind med din Dropbox-konto. Appen opretter en mappe, der hedder Kvitteringer.</p><button id="log" class="main">Log ind med Dropbox</button><button id="re" style="background:none;color:inherit;text-decoration:underline">Ret opsætning</button></div>
+<form id="sform" class="bon" hidden novalidate>
+<label class="f"><span>App key fra Dropbox</span><input id="app" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<p class="hint">Bruger du en andens kvitteringer, så sig ja til invitationen til mappen Kvitteringer i Dropbox, før du logger ind.</p>
+<button class="main" id="go">Fortsæt</button>
+<details><summary>Sådan får du en App key</summary><ol><li>Åbn <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a>, og vælg Create app.</li><li>Vælg Scoped access og Full Dropbox, og giv appen et navn.</li><li>Under Permissions sætter du hak ved files.metadata.read, files.content.read og files.content.write. Tryk Submit.</li><li>Under Settings tilføjer du Redirect URI <code id="uri"></code></li><li>Kopiér App key hertil.</li></ol></details>
+</form></div></section>
+<nav class="bar"><div class="wrap">
+<label class="btn main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Tag billede<input id="cam" type="file" accept="image/*" capture="environment"></label>
+<label class="btn alt">Vælg fotos<input id="lib" type="file" accept="image/*" multiple></label>
+</div></nav>
+
+<style>
+dialog{border:0;padding:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;background:var(--paper);color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
+@media(min-width:760px){dialog{width:600px;height:92%;margin:auto;border-radius:14px}}
+dialog::backdrop{background:#000a}
+.dh{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-bottom:2px dashed var(--line)}
+.dc{padding:16px 16px 40px}
+.shots{display:flex;gap:10px;overflow-x:auto;background:var(--field);padding:12px 16px;margin:-16px -16px 16px}
+.shots div{position:relative;flex:none}.shots img{height:200px;max-width:80vw;object-fit:contain;display:block;border-radius:4px}
+.shots a{display:block}.shots button{position:absolute;right:6px;top:6px;background:#141414;color:#fff;min-height:44px;padding:6px 12px;font-size:14px}
+#scan{padding:12px 14px;border-radius:10px;background:var(--bg);color:var(--on);font-weight:600;margin-bottom:14px}
+#scan button{margin-top:8px;display:block}
+@keyframes p{50%{opacity:.55}}#scan.busy{animation:p 1.6s infinite}
+.f{display:block;margin-bottom:14px}.f>span,.lab{display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px}
+.f em{font-style:normal;font-size:14px;font-weight:600;color:var(--dim)}
+.f input,.f select,.f textarea{width:100%;min-height:50px;border:2px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--field);-webkit-appearance:none;appearance:none}
+.f textarea{min-height:120px;resize:vertical}.f.sug input,.f.sug select,.f.sug textarea{border-color:var(--on)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px}
+.hint{color:var(--dim);font-size:14px;margin:-8px 0 14px}summary{font-weight:700;padding:12px 0;cursor:pointer}
+</style>
+<dialog id="form" aria-labelledby="ft"><form novalidate>
+<div class="dh"><button type="button" id="cancel">Annullér</button><b id="ft">Ny kvittering</b><button class="main" id="save">Gem</button></div>
+<div class="dc">
+<div class="shots" id="shots"></div>
+<div id="scan" role="status" hidden><span></span><button type="button" id="again" hidden>Prøv igen</button></div>
+<p id="ferr" class="err" role="alert" hidden></p>
+<label class="f"><span>Butik</span><input id="store" autocomplete="off"></label>
+<div class="two"><label class="f"><span>Beløb</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+<label class="f"><span>Valuta</span><select id="currency"><option>DKK<option>EUR<option>SEK<option>NOK<option>USD<option>GBP</select></label></div>
+<label class="f"><span>Beskrivelse</span><input id="desc" autocomplete="off" placeholder="Fx trådløse høretelefoner"></label>
+<label class="f"><span>Købsdato</span><input id="date" type="date"></label>
+<label class="f"><span>Kan returneres til og med</span><input id="returnBy" type="date"></label>
+<p class="hint">Butikkens egen returfrist, hvis den står på bonen. Lad feltet stå tomt, hvis du ikke kender den.</p>
+<label class="f"><span>Reklamation eller garanti</span><select id="months"><option value="24">2 år (købeloven)<option value="36">3 år<option value="48">4 år<option value="60">5 år<option value="72">6 år<option value="84">7 år<option value="120">10 år<option value="0">Følg ikke fristen, fx mad</select></label>
+<details id="more"><summary>Flere oplysninger</summary>
+<label class="f"><span>Leveret, hvis senere end købet</span><input id="delivered" type="date"></label>
+<label class="f"><span>Kategori</span><select id="cat"><option value="">Ingen<option>Elektronik<option>Hvidevarer<option>Tøj og sko<option>Bolig og have<option>Værktøj<option>Sport og fritid<option>Børn<option>Dagligvarer<option>Andet</select></label>
+<label class="f"><span>Bon- eller ordrenummer</span><input id="no" autocomplete="off"></label>
+<label class="f"><span>Varelinjer</span><textarea id="items"></textarea></label>
+<label class="f"><span>Note</span><textarea id="note" placeholder="Fx serienummer, eller hvor varen er"></textarea></label>
+</details>
+<label class="btn"><span>Tilføj et billede mere</span><input id="addimg" type="file" accept="image/*" multiple></label>
+</div></form></dialog>
+
+<style>
+#vshots.big{display:block}#vshots.big img{width:100%;max-width:none;height:auto;margin-bottom:10px}#view h2{font-size:32px;line-height:1.05;margin:0;overflow-wrap:anywhere}#vamt{font:700 28px var(--mono);margin:6px 0 2px}
+#vdesc{margin:0 0 18px;color:var(--dim)}
+.fr{border-top:2px dashed var(--line);padding:14px 0}.fr b{display:block;font-size:19px}.fr p{margin:4px 0 0;color:var(--dim)}
+.tr{position:relative;height:16px;background:var(--field);margin:10px 0 8px;border-radius:4px;overflow:hidden}.tr i{position:absolute;inset:0 auto 0 0;background:var(--on)}.tr u{position:absolute;top:0;bottom:0;width:3px;background:#ff4d55}
+#vd{margin:0;border-top:2px dashed var(--line);padding-top:8px}#vd div{padding:7px 0}#vd dt{font-size:14px;color:var(--dim)}#vd dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.acts{display:grid;gap:10px;margin-top:18px}.danger{color:var(--red)}
+</style>
+<dialog id="view" aria-labelledby="vs">
+<div class="dh"><button type="button" id="close">Tilbage</button><button type="button" class="main" id="edit">Ret</button></div>
+<div class="dc"><div class="shots" id="vshots"></div>
+<h2 id="vs"></h2><p id="vamt"></p><p id="vdesc"></p><div id="vfr"></div><dl id="vd"></dl>
+<div class="acts"><button id="claim">Kopiér tekst til reklamation</button><button id="del" class="danger">Slet kvittering</button></div>
+<p id="verr" class="err" role="alert"></p></div>
+</dialog>
+
+<script>
+/* Finder butik, beløb, dato osv. i den læste tekst. Finder den ikke noget sikkert, foreslår den ingenting. */
+const CHAINS=[['Dagligvarer','Netto,Føtex,Bilka,Rema 1000,Lidl,Aldi,Meny,SuperBrugsen,Kvickly,Coop 365,Irma,Spar,Min Købmand,Løvbjerg,Dagli\'Brugsen'],['Elektronik','Elgiganten,Power,Proshop,Humac,Komplett,Fona,Expert'],['Hvidevarer','Skousen,Whiteaway,Punkt1'],['Bolig og have','Kop & Kande,Imerco,IKEA,JYSK,Ilva,Bahne,Søstrene Grene,Flying Tiger,Plantorama,Sinnerup,Harald Nyborg,Inspiration'],['Værktøj','Bauhaus,Silvan,Jem & Fix,XL-BYG,STARK,Davidsen,Biltema,Thansen,Bygma'],['Sport og fritid','Sportmaster,Intersport,Sport 24,Spejder Sport,Friluftsland,Fri BikeShop'],['Tøj og sko','H&M,Magasin,Salling,Zalando,Matas,Bestseller,Skoringen,Zara,Tøjeksperten,Kaufmann,Name It'],['Børn','BR,Legekæden,Babysam,LEGO']];
+const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+function parseBon(text,now){
+ const L=text.split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean),low=L.map(s=>s.toLowerCase());
+ const p2=n=>String(n).padStart(2,'0'),mk=(y,m,d)=>{y=+y;if(y<100)y+=2000;const t=new Date(y,m-1,+d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===+d&&y>1999?t:null},iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+ const dates=s=>{const o=[];let m;for(const r=/(?<!\d)(\d{4})[-./](\d\d)[-./](\d\d)(?!\d)/g;m=r.exec(s);)o.push(mk(m[1],m[2],m[3]));
+  for(const r=/(?<![\d.,-])(\d{1,2}) ?[-./] ?(\d{1,2}) ?[-./] ?(20\d\d|\d\d)(?!\d)/g;m=r.exec(s);)o.push(mk(m[3],m[2],m[1]));
+  for(const r=/(\d{1,2})\.? ?(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)[a-z]*\.? ?(20\d\d)/gi;m=r.exec(s);)o.push(mk(m[3],MON.indexOf(m[2].toLowerCase())+1,m[1]));return o.filter(Boolean)};
+ const money=s=>[...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[. ]\d{3})+|\d+) ?[,.] ?(\d\d)(?![\d%]|[.,]\d)/g)].map(m=>({n:+(m[1].replace(/[. ]/g,'')+'.'+m[2]),i:m.index}));
+ const ret=/bytte(?!penge)|retur|fortryd|ombyt/,exclT=/moms|byttepenge|retur|rabat|sub|spar|antal|point|bonus|afrund|heraf|ekskl|excl/;
+ let amount=null,cut=L.length;
+ for(const re of[/at betale|til betaling|beløb i alt|total ?beløb/,/\btota[l1i]\b|\bi ?alt\b|\bialt\b/,/\bsum\b|\bbeløb\b/,/dankort|visa|master ?card|mobile ?pay|kontant|\bkort\b/]){
+  const hit=[];low.forEach((s,i)=>{if(!re.test(s)||exclT.test(s)||dates(s).length)return;let m=money(s);if(!m.length&&i+1<L.length&&!/[a-zæøå]{3}/i.test(L[i+1].replace(/dkk|kr/gi,'')))m=money(L[i+1]);if(m.length)hit.push([m.at(-1).n,i])});
+  if(hit.length){const h=hit.reduce((a,b)=>b[0]>a[0]?b:a);amount??=h[0];cut=Math.min(cut,hit[0][1])}
+  if(amount!=null&&re.source.includes('sum'))break}
+ let date=null,returnBy=null;
+ for(let i=0;i<L.length&&!date;i++)if(!ret.test(low[i]))date=dates(L[i]).find(d=>d<=now)||null;
+ low.forEach((s,i)=>{if(returnBy||!ret.test(s))return;const t=s+' '+(low[i+1]||''),d=dates(t).find(x=>!date||x>date),n=/(\d{1,3}) ?dage/.exec(t);
+  if(d)returnBy=d;else if(n&&date&&+n[1]<=366)returnBy=new Date(date.getFullYear(),date.getMonth(),date.getDate()+ +n[1])});
+ const norm=s=>s.toLowerCase().replace(/[^a-zæøå0-9&]/g,' ').replace(/ +/g,' '),all=L.map(s=>' '+norm(s)+' ');
+ let store=null,cat=null;
+ out:for(const n of[8,L.length])for(let i=0;i<Math.min(n,L.length);i++)for(const[c,names]of CHAINS)for(const x of names.split(',')){if(n>8&&x.length<5)continue;if(all[i].includes(' '+norm(x).trim()+' ')){store=x;cat=c;break out}}
+ store??=(()=>{const s=L.slice(0,5).find(s=>(s.match(/[a-zæøå]/gi)||[]).length>=4&&(s.match(/[a-zæøå ]/gi)||[]).length/s.length>.7&&!/kvittering|bon\b|velkommen|tlf|telefon|cvr|www|faktura|\.dk|kopi/i.test(s));
+  return s?(s===s.toUpperCase()?s.toLowerCase().replace(/(^|[ -])([a-zæøå])/g,(m,a,b)=>a+b.toUpperCase()):s).slice(0,60):null})();
+ const items=[];for(let i=0;i<cut;i++){const m=money(L[i]);if(!m.length||exclT.test(low[i])||dates(L[i]).length||/tlf|cvr|pant|total|i alt/.test(low[i]))continue;
+  const nm=L[i].slice(0,m[0].i).replace(/\b(kr|dkk)\b\.?/gi,'').replace(/^\d+ ?(x|stk\.?) ?/i,'').replace(/[^\wæøåÆØÅ)"]+$/,'').trim();
+  if((nm.match(/[a-zæøå]/gi)||[]).length>=3)items.push([nm,m.at(-1).n,L[i]]);
+  else if(m.length>1&&i&&!money(L[i-1]).length&&/[a-zæøå]{3}/i.test(L[i-1])&&!exclT.test(low[i-1])&&!dates(L[i-1]).length)items.push([L[i-1],m.at(-1).n,L[i-1]+', '+L[i]])}
+ const top=items.slice().sort((a,b)=>b[1]-a[1])[0];
+ const no=/(?:bon|ordre|faktura|kvittering|trans)[a-zæøå]*[. ]*(?:nr|nummer|no)?[.: #]*([a-z]{0,3}\d{3,})/i.exec(text)?.[1]||null;
+ return{store,cat,amount,currency:/\bEUR\b|€/.test(text)?'EUR':/\bSEK\b/.test(text)?'SEK':/\bNOK\b/.test(text)?'NOK':'DKK',date:date&&iso(date),returnBy:returnBy&&iso(returnBy),desc:top?(/[a-zæøå]/.test(top[0])||/\d/.test(top[0])?top[0]:top[0].charAt(0)+top[0].slice(1).toLowerCase()).slice(0,50)+(items.length>1?' m.m.':''):null,items:items.map(x=>x[2]).join('\n')||null,no,warrantyMonths:null};
+}
+/* Forbindelse til Dropbox. Alt gemmes i mappen "Kvitteringer": billeder i selve mappen, oplysninger i undermappen "Data". */
+const HERE=location.origin+location.pathname,RPC='https://api.dropboxapi.com/2/',CONTENT='https://content.dropboxapi.com/2/',TOKEN='https://api.dropboxapi.com/oauth2/token',DIR='/Kvitteringer',DATA=DIR+'/Data';
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem('kvd-'+k))}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem('kvd-'+k):localStorage.setItem('kvd-'+k,JSON.stringify(v))}catch{}}};
+const OD=(()=>{
+ const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),rnd=n=>b64(crypto.getRandomValues(new Uint8Array(n)));
+ const urls=new Map();let ready=false,refreshing=null;
+ const cfg=()=>LS.get('cfg')||{},fail=(m,code)=>Object.assign(new Error(m),{code});
+ async function login(){const v=rnd(48),state=rnd(16);LS.set('pkce',{v,state});
+  const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  location.assign('https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:cfg().app,response_type:'code',redirect_uri:HERE,state,code_challenge:ch,code_challenge_method:'S256',token_access_type:'offline'}))}
+ async function grant(p){const r=await fetch(TOKEN,{method:'POST',body:new URLSearchParams({client_id:cfg().app,...p})}),j=await r.json().catch(()=>({}));
+  if(!r.ok)throw fail(j.error_description||j.error||'login',r.status>=500||r.status===429?'net':'login');
+  LS.set('tok',{a:j.access_token,r:j.refresh_token||LS.get('tok')?.r,x:Date.now()+(j.expires_in-120)*1000})}
+ async function token(force){const t=LS.get('tok');if(!t)throw fail('login','login');if(!force&&t.x>Date.now())return t.a;
+  refreshing??=grant({grant_type:'refresh_token',refresh_token:t.r}).finally(()=>refreshing=null);
+  try{await refreshing}catch(e){if(e.code==='login')LS.set('tok',null);throw e}return LS.get('tok').a}
+ async function back(){const h=new URLSearchParams(location.search);if(!h.get('code')&&!h.get('error'))return;
+  const p=LS.get('pkce');LS.set('pkce',null);if(h.get('error'))throw new Error(h.get('error_description')||h.get('error'));
+  if(!p||p.state!==h.get('state'))throw new Error('Login blev afbrudt. Prøv igen.');await grant({grant_type:'authorization_code',code:h.get('code'),redirect_uri:HERE,code_verifier:p.v})}
+ async function call(url,headers,body,tries=0){const r=await fetch(url,{method:'POST',body,headers:{Authorization:'Bearer '+await token(tries===1),...headers}});
+  if(r.status===401&&!tries)return call(url,headers,body,1);
+  if((r.status===429||r.status===503)&&tries<4){await new Promise(y=>setTimeout(y,1000*Math.min(20,+r.headers.get('Retry-After')||2**tries)));return call(url,headers,body,tries+1)}
+  if(!r.ok){const t=await r.text().catch(()=>''),e=new Error('Dropbox svarede '+r.status+' '+t);e.status=r.status;e.code=t.includes('insufficient_space')?'quota_exceeded':'od';e.gone=t.includes('not_found');e.exists=t.includes('conflict');throw e}return r}
+ const rpc=async(p,a,host=RPC)=>(await call(host+p,{'Content-Type':'application/json'},JSON.stringify(a))).json();
+ const arg=a=>JSON.stringify(a).replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+ const up=async(path,body,mode)=>(await call(CONTENT+'files/upload',{'Content-Type':'application/octet-stream','Dropbox-API-Arg':arg({path,mode,autorename:mode==='add',mute:true})},body)).json();
+ const down=async path=>(await call(CONTENT+'files/download',{'Dropbox-API-Arg':arg({path})})).blob();
+ async function remove(path){try{await rpc('files/delete_v2',{path})}catch(e){if(!e.gone)throw e}}
+ async function open(){if(ready)return;for(const path of[DIR,DATA])try{await rpc('files/create_folder_v2',{path})}catch(e){if(!e.exists)throw e}ready=true}
+ async function kids(path){let j=await rpc('files/list_folder',{path}),o=j.entries;while(j.has_more){j=await rpc('files/list_folder/continue',{cursor:j.cursor});o=o.concat(j.entries)}return o.filter(x=>x['.tag']==='file')}
+ let rows={},hear=()=>{},busy=null;
+ const emit=c=>hear({empty:!Object.keys(rows).length,metadata:{fromCache:!!c},docs:Object.entries(rows).map(([id,x])=>({id,data:()=>x.d}))});
+ const keep=()=>LS.set('cache',rows);
+ async function thumbs(pics){const n=pics.filter(p=>!urls.has(p.id));for(let i=0;i<n.length;i+=25){
+   const j=await rpc('files/get_thumbnail_batch',{entries:n.slice(i,i+25).map(p=>({path:p.id,format:'jpeg',size:'w128h128'}))},CONTENT);
+   for(const x of j.entries)if(x['.tag']==='success')urls.set(x.metadata.id,'data:image/jpeg;base64,'+x.thumbnail)}}
+ function load(){return busy??=(async()=>{ready=false;await open();
+   const[pics,files]=await Promise.all([kids(DIR),kids(DATA)]);
+   await thumbs(pics).catch(()=>{});
+   const next={},todo=[];for(const f of files){const m=/^(.+)\.json$/.exec(f.name);if(!m)continue;const old=rows[m[1]];if(old&&old.e===f.rev)next[m[1]]=old;else todo.push([m[1],f])}
+   let bad=0;await Promise.all(Array.from({length:4},async()=>{let t;while(t=todo.pop()){const[id,f]=t;try{next[id]={e:f.rev,d:JSON.parse(await(await down(f.id)).text())}}catch{bad++;if(rows[id])next[id]=rows[id]}}}));
+   rows=next;keep();emit(false);return bad})().finally(()=>busy=null)}
+ const db={collection:()=>({doc:()=>({id:'k'+Date.now().toString(36)+rnd(6).replace(/[^a-z0-9]/gi,'x')}),onSnapshot(f){hear=f;rows=LS.get('cache')||{};if(Object.keys(rows).length)emit(true)}}),
+  doc:p=>{const id=p.split('/')[1],path=DATA+'/'+id+'.json';return{
+   async set(d){if(busy)await busy.catch(()=>{});await open();const f=await up(path,JSON.stringify(d,null,1),'overwrite');rows={...rows,[id]:{e:f.rev,d}};keep();emit()},
+   async delete(){if(busy)await busy.catch(()=>{});await remove(path);rows={...rows};delete rows[id];keep();emit()}}}};
+ const assets={async upload(blob,name){await open();const f=await up(DIR+'/'+name,blob,'add');urls.set(f.id,URL.createObjectURL(blob));return{id:f.id}},
+  async delete(id){try{const m=await rpc('files/get_metadata',{path:id});await remove(m.path_lower)}catch(e){if(!e.gone)throw e}}};
+ async function full(id){if(urls.get(id)?.startsWith('blob:'))return urls.get(id);const u=URL.createObjectURL(new Blob([await down(id)],{type:'image/jpeg'}));urls.set(id,u);return u}
+ return{cfg,login,back,load,db,assets,full,url:id=>urls.get(id)||'',signed:()=>!!LS.get('tok')}
+})();
+/* Aflæsning på selve telefonen. Billedet sendes ikke til nogen aflæsningstjeneste. */
+const OCR={w:null,async lib(){if(!window.Tesseract)await new Promise((y,n)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';s.onload=y;s.onerror=()=>{s.remove();n(new Error('net'))};document.head.append(s)});
+  return this.w??=Tesseract.createWorker('dan',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/dan@1.0.0/4.0.0_best_int'}).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'1'});return w},e=>{this.w=null;throw e})},
+ async clean(blob){const u=URL.createObjectURL(blob),im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}
+  const k=Math.min(2,Math.max(1,1100/im.naturalWidth),3000/im.naturalHeight),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;return c};
+  const c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);const s=mk(Math.max(2,w>>5),Math.max(2,h>>5)),g=s.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,s.width,s.height);
+  const b=mk(w,h),y=b.getContext('2d',{willReadFrequently:true});y.drawImage(s,0,0,w,h);const A=x.getImageData(0,0,w,h),B=y.getImageData(0,0,w,h).data,a=A.data;
+  for(let i=0;i<a.length;i+=4){const v=(a[i]*3+a[i+1]*6+a[i+2])/10,z=(B[i]*3+B[i+1]*6+B[i+2])/10;let q=v/(z||1)*225;q=q>205?255:q<90?0:(q-90)*2.2;a[i]=a[i+1]=a[i+2]=q}x.putImageData(A,0,0);return c},
+ async read(blobs){const w=await this.lib();let t='';for(const b of blobs)t+=(await w.recognize(await this.clean(b))).data.text+'\n';return t}};
+window.claude={use:async n=>({db:OD.db,assets:OD.assets,sample:Object.assign(()=>{},{limits:async()=>({images:{maxCount:9}}),json:async(_,o)=>{const t=await OCR.read(o.images);if(!t.trim())throw{code:'image_rejected'};return parseBon(t,new Date())}}),downloads:{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}})[n]||null};
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const F=['store','amount','currency','desc','date','returnBy','months','delivered','cat','no','items','note'];
+const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const valid=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');if(!m)return null;const d=new Date(+m[1],m[2]-1,+m[3]);return iso(d)===s?d:null};
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const addM=(d,n)=>{const r=new Date(d.getFullYear(),d.getMonth()+n,1);r.setDate(Math.min(d.getDate(),new Date(r.getFullYear(),r.getMonth()+1,0).getDate()));return r};
+const days=(a,b)=>Math.round((b-a)/864e5);
+const dk=d=>d.toLocaleDateString('da-DK',{day:'numeric',month:'long',year:'numeric'});
+const kr=(n,c)=>n==null?'–':n.toLocaleString('da-DK',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(!c||c==='DKK'?'kr.':c);
+const left=n=>n===0?'i dag':n===1?'1 dag':n<60?n+' dage':n<730?Math.floor(n/30.44)+' mdr.':(Math.floor(n/365.25*10)/10).toLocaleString('da-DK')+' år';
+const num=s=>{s=String(s).replace(/kr\.?|dkk|\s/gi,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return /^-?\d+(\.\d+)?$/.test(s)?+s:NaN};
+const img=id=>OD.url(id);
+let db,assets,sample,downloads,rows=[],loaded=false,filter='alle',cur=null,job=null,pending=null;
+
+const info=r=>{const t=today(),b=valid(r.delivered)||valid(r.date),ret=valid(r.returnBy),m=+r.months||0,end=b&&m?addM(b,m):null;
+ return{b,ret,end,proof:b?addM(b,12):null,rl:ret?days(t,ret):null,cl:end?days(t,end):null}};
+const soon=i=>(i.rl>=0&&i.rl!=null&&i.rl<=14)||(i.cl>=0&&i.cl!=null&&i.cl<=60);
+const tests={alle:()=>1,retur:i=>i.rl!=null&&i.rl>=0,rekl:i=>i.cl!=null&&i.cl>=0,snart:soon,slut:i=>i.cl!=null&&i.cl<0};
+const names={alle:'Alle',retur:'Kan returneres',rekl:'Kan reklameres',snart:'Udløber snart',slut:'Udløbet'};
+const hay=r=>[r.store,r.desc,r.cat,r.no,r.items,r.note,r.amount,r.amount!=null?kr(r.amount,r.currency):'',r.date,valid(r.date)?dk(valid(r.date)):''].join(' ').toLowerCase();
+const status=i=>{
+ if(i.rl!=null&&i.rl>=0)return[`Returnér senest ${dk(i.ret)} (${left(i.rl)})`,i.rl<=14];
+ if(i.cl==null)return['Ingen frist',0];
+ return i.cl<0?['Fristen udløb '+dk(i.end),1]:[`Reklamation: ${i.cl?left(i.cl)+' tilbage':'sidste dag i dag'}`,i.cl<=60]};
+
+function chips(){$('chips').innerHTML=Object.keys(names).map(k=>`<button data-k="${k}" aria-pressed="${k===filter}">${names[k]}</button>`).join('')}
+function shown(){const w=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),s=$('sort').value;
+ const l=rows.map(r=>({r,i:info(r)})).filter(x=>tests[filter](x.i)&&(!w.length||(h=>w.every(t=>h.includes(t)))(hay(x.r))));
+ const next=i=>Math.min(...[i.rl,i.cl].filter(n=>n!=null&&n>=0),1e9);
+ return l.sort((a,b)=>(s==='amt'?(b.r.amount||0)-(a.r.amount||0):s==='exp'?next(a.i)-next(b.i):0)||String(b.r.date).localeCompare(String(a.r.date))||(b.r.created||0)-(a.r.created||0))}
+function draw(){
+ if(!loaded)return;const l=shown();
+ $('count').textContent=l.length===rows.length?rows.length+(rows.length===1?' kvittering':' kvitteringer'):l.length+' af '+rows.length;
+ $('list').innerHTML=l.map(({r,i})=>{const[s,w]=status(i);return`<li><button data-id="${esc(r.id)}">${r.images?.[0]?`<img loading="lazy" alt="" src="${esc(img(r.images[0]))}">`:'<span class="noimg"></span>'}<b>${esc(r.store||'Uden butik')}</b><span class="amt">${esc(kr(r.amount,r.currency))}</span><span class="d">${esc(r.desc||'')}</span><span class="s${w?' warn':''}">${esc(s)}</span></button></li>`}).join('');
+ $('empty').hidden=!!l.length;
+ const[h,p]=rows.length?['Ingen kvitteringer passer','Prøv et andet ord eller vælg filteret Alle.']:['Gem din første bon','Tag et billede af bonen. Du får et forslag til butik, beløb og beskrivelse, som du kan rette, før du gemmer.'];
+ $('empty').children[0].textContent=h;$('empty').children[1].textContent=p;
+ const t={};l.forEach(({r})=>{if(r.amount!=null)t[r.currency||'DKK']=(t[r.currency||'DKK']||0)+r.amount});
+ $('sum').innerHTML=Object.entries(t).map(([c,n])=>`<div class="sum"><span>I alt</span><span>${esc(kr(n,c))}</span></div>`).join('');
+ $('csv').hidden=!downloads||!rows.length;
+}
+const say=(el,t)=>{el.textContent=t||'';el.hidden=!t};
+
+/* Billeder */
+async function canvasOf(file){const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;await im.decode();
+ const k=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(u)}}
+const jpeg=c=>new Promise((y,n)=>c.toBlob(b=>b?y(b):n(new Error('jpeg')),'image/jpeg',.82));
+async function addFiles(files){const me=cur;let bad=0;
+ for(const f of files){try{const c=await canvasOf(f),blob=await jpeg(c),parts=[blob];if(cur!==me)return;me.shots.push({blob,parts,url:URL.createObjectURL(blob)})}catch{bad++}}
+ if(cur!==me)return;shots();if(bad)say($('ferr'),'Et billede kunne ikke åbnes. Prøv med et andet billede.');}
+function shots(){$('shots').hidden=!cur.shots.length;$('shots').innerHTML=cur.shots.map((s,i)=>`<div><img alt="Kvittering, billede ${i+1}" src="${esc(s.url||img(s.id))}"><button type="button" data-i="${i}">Fjern</button></div>`).join('')}
+
+/* Formular */
+const vals=()=>Object.fromEntries(F.map(k=>[k,$(k).value]));
+function sug(k,on){const f=$(k).closest('.f'),s=f.querySelector('span');s.querySelector('em')?.remove();f.classList.toggle('sug',on);if(on){const e=document.createElement('em');e.textContent='Forslag';s.append(e)}}
+function openForm(r,v){
+ cur={id:r?.id||null,old:r||null,touched:new Set(v?F:[]),shots:(r?.images||[]).map(id=>({id})),gone:[]};
+ const d=v||{...r,amount:r?.amount==null?'':r.amount.toFixed(2).replace('.',',')};
+ F.forEach(k=>{$(k).value=d[k]??(k==='months'?'24':k==='currency'?'DKK':'');sug(k,false)});
+ $('ft').textContent=r?'Ret kvittering':'Ny kvittering';$('more').open=!!r;say($('ferr'));$('scan').hidden=true;$('save').disabled=false;$('save').textContent='Gem';
+ shots();if(!$('form').open)$('form').showModal();$('form').scrollTop=0}
+function closeForm(){job?.abort();job=null;cur?.shots.forEach(s=>s.url&&URL.revokeObjectURL(s.url));cur=null;$('form').close()}
+async function start(files){if(!files.length)return;openForm(null);scan('Åbner billedet …',1);await addFiles(files);if(cur?.shots.length)read();else $('scan').hidden=true}
+function scan(t,busy,retry){$('scan').hidden=!t;$('scan').className=busy?'busy':'';$('scan').firstElementChild.textContent=t||'';$('again').hidden=!retry}
+const why={image_rejected:'Der blev ikke fundet tekst på billedet. Prøv et skarpere billede tættere på.'};
+async function read(){
+ const me=cur;job?.abort();const ctl=job=new AbortController();
+ scan('Læser bonen på din telefon. Første gang hentes et dansk ordsæt. Du kan godt udfylde felterne imens.',1);
+ try{
+  sample??=await claude.use('sample');const lim=sample&&(await sample.limits().catch(()=>null))?.images;
+  if(cur!==me||ctl.signal.aborted)return;
+  if(!lim){scan('Aflæsning er ikke tilgængelig her. Udfyld felterne selv.',0,1);return}
+  const pics=me.shots.flatMap(s=>s.parts||[]).slice(0,lim.maxCount);
+  if(!pics.length){scan('');return}
+  const o=await sample.json('',{images:pics,signal:ctl.signal});
+  if(cur!==me||ctl.signal.aborted)return;
+  const v={store:o.store,desc:o.desc,cat:o.cat,no:o.no,items:Array.isArray(o.items)?o.items.join('\n'):o.items,currency:o.currency,
+   amount:typeof o.amount==='number'&&isFinite(o.amount)?o.amount.toFixed(2).replace('.',','):null,date:valid(o.date)?o.date:null,returnBy:valid(o.returnBy)?o.returnBy:null,
+   months:[36,48,60,72,84,120].includes(+o.warrantyMonths)?String(o.warrantyMonths):o.cat==='Dagligvarer'?'0':null};
+  for(const k in v){if(v[k]==null||v[k]===''||me.touched.has(k))continue;const e=$(k),b=e.value;e.value=String(v[k]);if(!e.value&&e.tagName==='SELECT')e.value=b;else sug(k,true)}
+  const miss=[['store','butik'],['amount','beløb'],['desc','beskrivelse'],['date','dato']].filter(([k])=>!$(k).value).map(x=>x[1]);
+  scan(miss.length?'Kunne ikke læse: '+miss.join(', ')+'. Udfyld selv resten.':'Bonen er læst. Tjek forslagene, og tryk Gem.',0,miss.length>1);
+ }catch(e){if(e?.code==='cancelled'||cur!==me)return;scan(why[e?.code]||'Bonen kunne ikke læses. Prøv igen, eller udfyld felterne selv.',0,!['not_granted','sampling_disabled'].includes(e?.code))}
+}
+async function save(){
+ const me=cur,v=vals(),a=num(v.amount);let bad=null;
+ if(!v.store.trim())bad=['store','Skriv butikkens navn.'];else if(Number.isNaN(a))bad=['amount','Beløbet skal være et tal, fx 1.299,95.'];else if(!valid(v.date))bad=['date','Vælg købsdatoen, så fristerne kan beregnes.'];
+ if(bad){say($('ferr'),bad[1]);$(bad[0]).focus();$('ferr').scrollIntoView({block:'center'});return}
+ if(!db){say($('ferr'),'Der er ikke forbindelse til dit arkiv. Vent lidt, og prøv igen.');$('ferr').scrollIntoView({block:'center'});return}
+ job?.abort();$('scan').hidden=true;say($('ferr'));$('save').disabled=$('cancel').disabled=true;$('save').textContent='Gemmer …';
+ try{
+  if(me.shots.some(s=>!s.id)){assets??=await claude.use('assets');if(!assets)throw{message:'Billeder kan ikke gemmes her.'};
+   for(const s of me.shots)if(!s.id)s.id=(await assets.upload(s.blob,[v.date,v.store.trim(),a==null?'':a.toFixed(2).replace('.',',')+' '+v.currency].filter(Boolean).join(' ').replace(/["*:<>?\/\\|#%~&{}]/g,' ').replace(/\s+/g,' ').slice(0,100)+'.jpg')).id}
+  me.id??=db.collection('receipts').doc().id;
+  const doc={...v,store:v.store.trim(),desc:v.desc.trim(),amount:a,months:+v.months,images:me.shots.map(s=>s.id),created:me.old?.created||Date.now(),updated:Date.now()};
+  await db.doc('receipts/'+me.id).set(doc);
+  if(me.gone.length){assets??=await claude.use('assets');for(const id of me.gone)assets?.delete(id).catch(()=>{})}
+  const was=me.old;closeForm();if(was)openView({...doc,id:was.id});
+ }catch(e){say($('ferr'),e?.code==='quota_exceeded'?'Dit Dropbox er fuldt. Ryd op, og prøv igen.':e?.code==='login'?'Du er logget ud. Skriv det vigtigste ned, luk formularen, og log ind igen.':'Kvitteringen blev ikke gemt. Tjek forbindelsen, og tryk Gem igen.');$('ferr').scrollIntoView({block:'center'})}
+ finally{$('save').disabled=$('cancel').disabled=false;$('save').textContent='Gem'}
+}
+
+/* Visning */
+let seen=null,arm=0;
+function openView(r){seen=r;arm=0;$('del').textContent='Slet kvittering';$('claim').textContent='Kopiér tekst til reklamation';$('verr').textContent='';const i=info(r);
+ $('vshots').hidden=!r.images?.length;$('vshots').innerHTML=(r.images||[]).map((x,n)=>`<div><img data-n="${n}" alt="Kvittering, billede ${n+1}" src="${esc(img(x))}"></div>`).join('');$('vshots').classList.remove('big');
+ (r.images||[]).forEach((x,n)=>OD.full(x).then(u=>{if(seen===r)$('vshots').querySelector(`[data-n="${n}"]`).src=u},()=>{if(seen===r)$('verr').textContent='Billedet kunne ikke hentes fra Dropbox.'}));
+ $('vs').textContent=r.store;$('vamt').textContent=kr(r.amount,r.currency);$('vdesc').textContent=r.desc||'';
+ let h='';
+ if(i.ret)h+=`<div class="fr"><b class="${i.rl<=14?'warn':''}">${i.rl<0?'Returfristen er udløbet':i.rl?'Kan returneres i '+left(i.rl):'Sidste returdag er i dag'}</b><p>${i.rl<0?'Udløb':'Til og med'} ${dk(i.ret)}</p></div>`;
+ if(i.end){const T=days(i.b,i.end),e=Math.min(100,Math.max(0,days(i.b,today())/T*100)),p=days(i.b,i.proof)/T*100;
+  h+=`<div class="fr"><b class="${i.cl<=60?'warn':''}">${i.cl<0?'Reklamationsfristen er udløbet':i.cl?'Kan reklameres i '+left(i.cl):'Sidste dag for reklamation er i dag'}</b><div class="tr" aria-hidden="true"><i style="width:${e}%"></i><u style="left:${p}%"></u></div><p>${i.cl<0?'Udløb':'Til og med'} ${dk(i.end)}. ${i.cl<0?'':today()<i.proof?`Indtil ${dk(i.proof)} (rød streg) er det som udgangspunkt sælgeren, der skal bevise, at fejlen ikke var der ved leveringen.`:'De første 12 måneder er gået, så nu er det som udgangspunkt dig, der skal bevise, at fejlen var der ved leveringen.'}</p></div>`}
+ $('vfr').innerHTML=h;
+ $('vd').innerHTML=[['Købt',valid(r.date)&&dk(valid(r.date))],['Leveret',valid(r.delivered)&&dk(valid(r.delivered))],['Kategori',r.cat],['Bon- eller ordrenummer',r.no],['Varelinjer',r.items],['Note',r.note]].filter(x=>x[1]).map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
+ if(!$('view').open)$('view').showModal();$('view').scrollTop=0}
+
+/* Hændelser */
+$('vshots').onclick=()=>$('vshots').classList.toggle('big');
+chips();
+$('chips').onclick=e=>{const k=e.target.dataset.k;if(k){filter=k;chips();draw()}};
+$('q').oninput=$('sort').onchange=draw;
+for(const i of['cam','lib'])$(i).onchange=e=>{const f=[...e.target.files];e.target.value='';start(f)};
+$('addimg').onchange=async e=>{const f=[...e.target.files];e.target.value='';await addFiles(f);if(cur&&!cur.old&&cur.shots.some(s=>s.parts))read()};
+$('shots').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const[s]=cur.shots.splice(+i,1);if(s.id)cur.gone.push(s.id);if(s.url)URL.revokeObjectURL(s.url);shots()};
+$('list').onclick=e=>{const b=e.target.closest('button'),r=b&&rows.find(r=>r.id===b.dataset.id);if(r)openView(r)};
+$('form').addEventListener('input',e=>{if(F.includes(e.target.id)&&cur){cur.touched.add(e.target.id);sug(e.target.id,false)}});
+$('form').addEventListener('cancel',e=>{if(e.target===$('form')){e.preventDefault();if(!$('cancel').disabled)closeForm()}});
+$('form').querySelector('form').onsubmit=e=>{e.preventDefault();if(!$('save').disabled)save()};
+$('cancel').onclick=closeForm;$('again').onclick=read;$('close').onclick=()=>$('view').close();
+$('edit').onclick=()=>{$('view').close();openForm(seen)};
+$('claim').onclick=async()=>{const r=seen,t=`Hej ${r.store}
+
+Jeg har den ${dk(valid(r.date))} købt ${r.desc||'en vare'} hos jer${r.amount!=null?' for '+kr(r.amount,r.currency):''}${r.no?' (bon- eller ordrenummer '+r.no+')':''}.
+
+Varen har følgende fejl: 
+
+Jeg opdagede fejlen den: 
+
+Jeg reklamerer derfor over varen efter købeloven og beder jer vende tilbage med, hvordan I vil løse det. Kvitteringen er vedhæftet.
+
+Venlig hilsen
+`;try{await navigator.clipboard.writeText(t);$('claim').textContent='Kopieret. Skriv selv fejlen på.'}catch{$('verr').textContent='Teksten kunne ikke kopieres.'}};
+$('del').onclick=async()=>{if(!arm){arm=1;$('del').textContent='Tryk igen for at slette for altid';return}const r=seen;$('del').disabled=true;
+ try{await db.doc('receipts/'+r.id).delete();$('view').close();assets??=await claude.use('assets');for(const id of r.images||[])assets?.delete(id).catch(()=>{})}catch{$('verr').textContent='Kvitteringen blev ikke slettet. Prøv igen.'}finally{$('del').disabled=false}};
+$('csv').onclick=async()=>{const q=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+ const l=[['Købsdato','Butik','Beløb','Valuta','Beskrivelse','Kategori','Returfrist','Reklamationsfrist','Nummer','Varelinjer','Note'],...shown().map(({r,i})=>[r.date,r.store,r.amount==null?'':String(r.amount).replace('.',','),r.currency,r.desc,r.cat,r.returnBy,i.end?iso(i.end):'',r.no,r.items,r.note])];
+ try{await downloads.save({filename:'kvitteringer.csv',data:'\ufeff'+l.map(x=>x.map(q).join(';')).join('\r\n')})}catch(e){}};
+
+const restore=()=>{};
+function gate(mode,err){$('setup').hidden=!mode;$('slog').hidden=mode!=='log';$('sform').hidden=mode!=='app';say($('serr'),err);const c=OD.cfg();$('app').value=c.app||'';$('uri').textContent=HERE}
+$('sform').onsubmit=e=>{e.preventDefault();const app=$('app').value.trim();
+ if(!/^[a-z0-9]{10,20}$/i.test(app))return say($('serr'),'Tjek din App key. Den består af bogstaver og tal.');
+ LS.set('cfg',{app});LS.set('tok',null);LS.set('cache',null);gate('log')};
+$('re').onclick=()=>gate('app');$('log').onclick=()=>OD.login().catch(e=>gate('log','Login kræver, at siden ligger på en https-adresse.'));
+$('out').onclick=()=>{LS.set('tok',null);LS.set('cache',null);location.replace(HERE+addr())};
+/* Program-id ligger i adressen, så et ikon på hjemmeskærmen kan sættes op uden at taste det igen */
+const addr=()=>{const c=OD.cfg();return c.app?'?app='+encodeURIComponent(c.app):''};
+let last=0;
+async function sync(){last=Date.now();try{const bad=await OD.load();say($('msg'),bad?bad+' kvitteringer kunne ikke hentes. Åbn appen igen for at prøve.':'')}
+ catch(e){if(e.code==='login'){if(!cur)gate('log','Log ind igen for at fortsætte.')}else say($('msg'),e.status===403||e.status===404?'Der er ikke adgang til mappen. Tjek delingen i Dropbox.':'Dropbox kan ikke nås lige nu. Listen kan være gammel.');if(!loaded&&e.code!=='login')$('count').textContent='Ikke forbundet'}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&OD.signed()&&Date.now()-last>120000)sync()});
+(async()=>{
+ const q=new URLSearchParams(location.search);if(q.get('app')&&!OD.cfg().app)LS.set('cfg',{app:q.get('app')});
+ db=await claude.use('db');assets=await claude.use('assets');sample=await claude.use('sample');downloads=await claude.use('downloads');
+ let err='';try{await OD.back()}catch(e){err='Login lykkedes ikke. '+String(e.message).split(/\r?\n/)[0]}
+ history.replaceState(null,'',HERE+addr());
+ if(!OD.cfg().app)return gate('app');if(!OD.signed())return gate('log',err);
+ db.collection('receipts').onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),id:d.id}));loaded=true;draw()});sync();
+})();
+}
+</script>
+</body></html>
