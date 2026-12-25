@@ -153,12 +153,14 @@ function parseBon(text,now){
   for(const r=/(?<![\d.,-])(\d{1,2}) ?[-./] ?(\d{1,2}) ?[-./] ?(20\d\d|\d\d)(?!\d)/g;m=r.exec(s);)o.push(mk(m[3],m[2],m[1]));
   for(const r=/(\d{1,2})\.? ?(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)[a-z]*\.? ?(20\d\d)/gi;m=r.exec(s);)o.push(mk(m[3],MON.indexOf(m[2].toLowerCase())+1,m[1]));return o.filter(Boolean)};
  const money=s=>[...s.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+) ?(?:kr\b\.?|,-)/gi)].map(m=>({n:+m[1].replace(/\./g,''),i:m.index})).concat([...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[. ]\d{3})+|\d+) ?[,.] ?(\d\d)(?![\d%]|[.,]\d)/g)].map(m=>({n:+(m[1].replace(/[. ]/g,'')+'.'+m[2]),i:m.index}))).sort((a,b)=>a.i-b.i);
- const ret=/bytte(?!penge)|retur|fortryd|ombyt/,exclT=/moms|byttepenge|retur|rabat|sub|spar|antal|point|bonus|afrund|heraf|ekskl|excl/;
+ const ret=/bytte(?!penge)|retur|fortryd|ombyt/,exclT=/\bh\.?t\b|tva|moms|byttepenge|retur|rabat|sub|spar|antal|point|bonus|afrund|heraf|ekskl|excl/;
  let amount=null,cut=L.length;
- for(const re of[/at betale|[aà] payer|til betaling|beløb i alt|total ?beløb/,/\btota[l1i]\b|\bi ?alt\b|\bialt\b/,/\bsum\b|\bbeløb\b/,/dankort|visa|master ?card|mobile ?pay|kontant|\bkort\b|betaling|^køb\b/]){
+ for(const re of[...(/gebyr/i.test(text)?[/betaling/]:[]),/at betale|[aà] payer|til betaling|beløb i alt|total ?beløb/,/\btota[l1i]\b|\bi ?alt\b|\bialt\b/,/\bsum\b|\bbeløb\b/,/dankort|visa|master ?card|mobile ?pay|kontant|\bkort\b|betaling|^køb\b/]){
   const hit=[];low.forEach((s,i)=>{if(!re.test(s)||exclT.test(s)||dates(s).length)return;let m=money(s);if(!m.length&&i+1<L.length&&!/[a-zæøå]{3}/i.test(L[i+1].replace(/dkk|kr/gi,'')))m=money(L[i+1]);if(m.length)hit.push([m.at(-1).n,i])});
   if(hit.length){const h=hit.reduce((a,b)=>b[0]>a[0]?b:a);amount??=h[0];cut=Math.min(cut,hit[0][1])}
   if(amount!=null&&re.source.includes('sum'))break}
+ if(amount==null){const all=L.flatMap(s=>money(s).map(m=>m.n)),max=Math.max(0,...all),n=v=>all.filter(x=>x===v).length;
+  const c=L.filter(s=>/\d ?[,.] ?\d\d ?(eur\b|€)/i.test(s)&&!/km/i.test(s)).flatMap(s=>money(s).map(m=>m.n)).filter(v=>v>=max-.5||n(v)>1).sort((a,b)=>n(b)-n(a)||b-a);amount=c[0]??null}
  let date=null,returnBy=null;
  for(let i=0;i<L.length&&!date;i++)if(!ret.test(low[i]))date=dates(L[i]).find(d=>d<=now)||null;
  if(low.some(s=>ret.test(s)||/refunder/.test(s)))for(let i=0;i<L.length&&!returnBy;i++)if(/frem til|indtil|senest/.test(low[i]))returnBy=dates(L[i]+' '+(L[i+1]||'')).find(x=>!date||x>date)||null;
@@ -167,7 +169,10 @@ function parseBon(text,now){
  const norm=s=>s.toLowerCase().replace(/[^a-zæøå0-9&]/g,' ').replace(/ +/g,' '),all=L.map(s=>' '+norm(s)+' ');
  let store=null,cat=null;
  out:for(const n of[8,L.length])for(let i=0;i<Math.min(n,L.length);i++)for(const[c,names]of CHAINS)for(const x of names.split(',')){if(n>8&&x.length<5)continue;if(all[i].includes(' '+norm(x).trim()+' ')){store=x;cat=c;break out}}
- if(/kop.{0,6}kande/i.test(text)){store='Kop & Kande';cat='Bolig og have'}
+ const firm=re=>{for(const l of L){const m=re.exec(l);if(m)return m[1].replace(/^[^a-zæøå]+|[^a-zæøåé]+$/gi,'').trim()}return null};
+ const sure=firm(/^(.{2,40}?),.*\bregion (?:syddanmark|midtjylland|nordjylland|sjælland|hovedstaden)/i)||firm(/\b(taxi[ -][a-zà-ÿ][a-zà-ÿ -]{2,30})/i)||firm(/\b(?:eurl|sarl|sas) ([a-zà-ÿ][a-zà-ÿ &-]{2,30})/i)||firm(/^(.{2,40}?) (?:ApS|A\/S)\b/);
+ if(sure){store=sure;cat=null}
+ else if(/kop.{0,6}kande/i.test(text)){store='Kop & Kande';cat='Bolig og have'}
  else if(/\bdsb\b/i.test(text)){store='DSB';cat='Andet'}
  if(!store){const k=low.findIndex(s=>/\b(rue|place|avenue)\b|[a-zæøå](vej|gade|gaden|vejen|torv|bænken) \d|\b\d{4,5} [a-zæøå]{3}/.test(s));
   if(k>0){const t=(L[k-1].match(/[A-ZÆØÅa-zæøåé&'´-]+/g)||[]).filter(t=>/^([A-ZÆØÅ'´&-]{4,}|[A-ZÆØÅ][a-zæøåé]{2,})$/.test(t)).join(' ');if(t.length>3)store=t.replace(/^[^A-ZÆØÅ]+/i,'').slice(0,60)}}
@@ -231,12 +236,12 @@ const OD=(()=>{
  const assets={async upload(blob,name){await open();const f=await up(DIR+'/'+name,blob,'add');urls.set(f.id,URL.createObjectURL(blob));return{id:f.id}},
   async delete(id){try{const m=await rpc('files/get_metadata',{path:id});await remove(m.path_lower)}catch(e){if(!e.gone)throw e}}};
  async function full(id){if(urls.get(id)?.startsWith('blob:'))return urls.get(id);const u=URL.createObjectURL(new Blob([await down(id)],{type:'image/jpeg'}));urls.set(id,u);return u}
- return{cfg,login,back,load,db,assets,full,url:id=>urls.get(id)||'',signed:()=>!!LS.get('tok')}
+ return{token,cfg,login,back,load,db,assets,full,url:id=>urls.get(id)||'',signed:()=>!!LS.get('tok')}
 })();
 /* Aflæsning på selve telefonen. Billedet sendes ikke til nogen aflæsningstjeneste. */
 const OCR={w:null,async lib(){if(!window.Tesseract)await new Promise((y,n)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';s.onload=y;s.onerror=()=>{s.remove();n(new Error('net'))};document.head.append(s)});
   return this.w??=Tesseract.createWorker('dan',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/dan@1.0.0/4.0.0_best_int'}).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return w},e=>{this.w=null;throw e})},
- async clean(blob){const u=URL.createObjectURL(blob),im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}
+ async clean(blob,W0=1400){const u=URL.createObjectURL(blob),im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}
   const mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';return[c,x]};
   const IW=im.naturalWidth,IH=im.naturalHeight,sw=200,sh=Math.max(1,Math.round(200*IH/IW)),[,sx]=mk(sw,sh);sx.drawImage(im,0,0,sw,sh);
   /* Find papiret: det største sammenhængende lyse område */
@@ -248,15 +253,25 @@ const OCR={w:null,async lib(){if(!window.Tesseract)await new Promise((y,n)=>{con
     for(const[X,Y]of[[x-1,y],[x+1,y],[x,y-1],[x,y+1],[x-1,y-1],[x+1,y+1],[x-1,y+1],[x+1,y-1]])if(X>=0&&Y>=0&&X<sw&&Y<sh&&m[Y*sw+X]){m[Y*sw+X]=0;st.push(Y*sw+X)}}
    if(o.n>best.n)best=o}
   let X=0,Y=0,W=IW,H=IH;if(best.n>N*.15){const k=IW/sw;X=Math.max(0,(best.a-2)*k);Y=Math.max(0,(best.b-2)*k);W=Math.min(IW,(best.c+3)*k)-X;H=Math.min(IH,(best.e+3)*k)-Y}
-  const w=Math.round(Math.min(1400,3600*W/H)),h=Math.round(w*H/W),[c,x]=mk(w,h);x.drawImage(im,X,Y,W,H,0,0,w,h);
+  const w=Math.round(Math.min(W0,3600*W/H)),h=Math.round(w*H/W),[c,x]=mk(w,h);x.drawImage(im,X,Y,W,H,0,0,w,h);
   /* Udjævn skygger: divider med papirets lyshed uden tekst */
   const a=w>>2,b=h>>2,[s,sc]=mk(a,b);sc.drawImage(c,0,0,a,b);const S=sc.getImageData(0,0,a,b),p=S.data;let v=new Float32Array(a*b);for(let i=0;i<a*b;i++)v[i]=p[i*4]*.3+p[i*4+1]*.6+p[i*4+2]*.1;
   const pass=(src,f)=>{for(const hor of[1,0]){const out=new Float32Array(a*b);for(let y=0;y<b;y++)for(let x=0;x<a;x++){let acc=f===0?0:f>0?0:255,n=0;for(let k=-6;k<=6;k++){const X=hor?x+k:x,Y=hor?y:y+k;if(X<0||Y<0||X>=a||Y>=b)continue;const q=src[Y*a+X];acc=f===0?acc+q:f>0?Math.max(acc,q):Math.min(acc,q);n++}out[y*a+x]=f===0?acc/n:acc}src=out}return src};
   v=pass(pass(pass(v,1),-1),0);for(let i=0;i<a*b;i++){p[i*4]=p[i*4+1]=p[i*4+2]=v[i];p[i*4+3]=255}sc.putImageData(S,0,0);
   const[,bx]=mk(w,h);bx.drawImage(s,0,0,w,h);const A=x.getImageData(0,0,w,h),B=bx.getImageData(0,0,w,h).data,z=A.data;
   for(let i=0;i<z.length;i+=4){const q=Math.min(255,(z[i]*.3+z[i+1]*.6+z[i+2]*.1)/(B[i]||1)*255);z[i]=z[i+1]=z[i+2]=(q-60)*255/175}x.putImageData(A,0,0);return c},
- async read(blobs){const w=await this.lib();let t='';for(const b of blobs)t+=(await w.recognize(await this.clean(b))).data.text+'\n';return t}};
-window.claude={use:async n=>({db:OD.db,assets:OD.assets,sample:Object.assign(()=>{},{limits:async()=>({images:{maxCount:9}}),json:async(_,o)=>{const t=await OCR.read(o.images);if(!t.trim())throw{code:'image_rejected'};return parseBon(t,new Date())}}),downloads:{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}})[n]||null};
+ async read(blobs,W0){const w=await this.lib();let t='';for(const b of blobs)t+=(await w.recognize(await this.clean(b,W0))).data.text+'\n';return t}};
+/* AI-aflæsning via egen Cloudflare Worker. Svarer den ikke, læses bonen på telefonen. */
+const AI_URL='https://bon-ai.bilgrav.info';
+async function aiRead(blobs,signal){const images=[];
+ for(const b of blobs.slice(0,3)){const u=URL.createObjectURL(b),im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}
+  const k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);images.push(c.toDataURL('image/jpeg',.85))}
+ const r=await fetch(AI_URL,{method:'POST',signal,headers:{Authorization:'Bearer '+await OD.token(),'Content-Type':'application/json'},body:JSON.stringify({images})});
+ if(!r.ok)throw new Error('AI '+r.status);
+ const o=await r.json();if(typeof o.amount==='string')o.amount=Number(o.amount.replace(',','.'));return o}
+window.claude={use:async n=>({db:OD.db,assets:OD.assets,sample:Object.assign(()=>{},{limits:async()=>({images:{maxCount:9}}),json:async(_,o)=>{let why;try{return await aiRead(o.images,o.signal)}catch(e){if(o.signal?.aborted)throw{code:'cancelled'};why=e.message}
+const t=await OCR.read(o.images);let r=t.trim()?parseBon(t,new Date()):{};
+if(r.amount==null||!r.date){const t2=await OCR.read(o.images,900);if(t2.trim()){const b=parseBon(t2,new Date());for(const k in b)if(r[k]==null)r[k]=b[k]}else if(!t.trim())throw{code:'image_rejected'}}r.fallback=why;return r}}),downloads:{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}})[n]||null};
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const F=['store','amount','currency','desc','date','returnBy','months','delivered','cat','no','items','note'];
@@ -326,7 +341,7 @@ function scan(t,busy,retry){$('scan').hidden=!t;$('scan').className=busy?'busy':
 const why={image_rejected:'Der blev ikke fundet tekst på billedet. Prøv et skarpere billede tættere på.'};
 async function read(){
  const me=cur;job?.abort();const ctl=job=new AbortController();
- scan('Læser bonen på din telefon. Første gang hentes et dansk ordsæt. Du kan godt udfylde felterne imens.',1);
+ scan('Læser bonen. Du kan godt udfylde felterne imens.',1);
  try{
   sample??=await claude.use('sample');const lim=sample&&(await sample.limits().catch(()=>null))?.images;
   if(cur!==me||ctl.signal.aborted)return;
@@ -340,7 +355,7 @@ async function read(){
    months:[36,48,60,72,84,120].includes(+o.warrantyMonths)?String(o.warrantyMonths):o.cat==='Dagligvarer'?'0':null};
   for(const k in v){if(v[k]==null||v[k]===''||me.touched.has(k))continue;const e=$(k),b=e.value;e.value=String(v[k]);if(!e.value&&e.tagName==='SELECT')e.value=b;else sug(k,true)}
   const miss=[['store','butik'],['amount','beløb'],['desc','beskrivelse'],['date','dato']].filter(([k])=>!$(k).value).map(x=>x[1]);
-  scan(miss.length?'Kunne ikke læse: '+miss.join(', ')+'. Udfyld selv resten.':'Bonen er læst. Tjek forslagene, og tryk Gem.',0,miss.length>1);
+  scan(miss.length?'Kunne ikke læse: '+miss.join(', ')+'. Udfyld selv resten.':(o.fallback?'Læst på telefonen ('+o.fallback+'). Tjek forslagene, og tryk Gem.':'Bonen er læst med AI. Tjek forslagene, og tryk Gem.'),0,miss.length>1);
  }catch(e){if(e?.code==='cancelled'||cur!==me)return;scan(why[e?.code]||'Bonen kunne ikke læses. Prøv igen, eller udfyld felterne selv.',0,!['not_granted','sampling_disabled'].includes(e?.code))}
 }
 async function save(){
