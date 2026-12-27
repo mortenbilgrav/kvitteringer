@@ -3,7 +3,7 @@
 <title>Mine kvitteringer</title>
 <meta name="theme-color" content="#005ca9">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kvitteringer"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&family=Sometype+Mono:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#005ca9;--on:#fff;--paper:#004f93;--ink:#fff;--dim:#d6e6f5;--line:#4d8cc4;--red:#ffd0cc;--field:#003f77;--btn:#fff;--btnt:#004a88;--mono:"Sometype Mono",ui-monospace,Menlo,monospace}
@@ -59,7 +59,7 @@ main{padding-top:16px!important;padding-bottom:130px!important}
 <p id="msg" class="err" role="alert" hidden></p>
 <ul id="list"></ul>
 <div id="empty" hidden><h2></h2><p></p></div>
-<div id="sum"></div>
+
 </section>
 <button id="csv" hidden>Hent listen som regneark (CSV)</button>
 <button id="out" style="background:none;color:var(--on);display:block;margin:4px auto">Log ud</button>
@@ -314,7 +314,7 @@ function draw(){
  const[h,p]=rows.length?['Ingen kvitteringer passer','Prøv et andet ord eller vælg filteret Alle.']:['Gem din første bon','Tag et billede af bonen. Du får et forslag til butik, beløb og beskrivelse, som du kan rette, før du gemmer.'];
  $('empty').children[0].textContent=h;$('empty').children[1].textContent=p;
  const t={};l.forEach(({r})=>{if(r.amount!=null)t[r.currency||'DKK']=(t[r.currency||'DKK']||0)+r.amount});
- $('sum').innerHTML=Object.entries(t).map(([c,n])=>`<div class="sum"><span>I alt</span><span>${esc(kr(n,c))}</span></div>`).join('');
+ 
  $('csv').hidden=!downloads||!rows.length;
 }
 const say=(el,t)=>{el.textContent=t||'';el.hidden=!t};
@@ -470,4 +470,25 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&OD.signed
 })();
 }
 </script>
+<style>
+/* Tilpasning til telefonens skærm */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.wrap{padding-left:max(clamp(10px,4vw,16px),env(safe-area-inset-left));padding-right:max(clamp(10px,4vw,16px),env(safe-area-inset-right))}
+header.wrap{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+h1{font-size:clamp(24px,8vw,34px);overflow-wrap:anywhere}
+input,select,textarea{font-size:16px;max-width:100%}
+input:not([type=file]),select,textarea{width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-height:46px}
+img{max-width:100%}
+.top select{width:auto;max-width:55%}
+#chips{margin:0 calc(-1*clamp(10px,4vw,16px));padding-left:clamp(10px,4vw,16px);padding-right:clamp(10px,4vw,16px)}
+dd,dt,.hint,#list .d{overflow-wrap:anywhere}
+dialog{height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (max-width:380px){
+ .bon{padding-left:12px;padding-right:12px}.bon::before,.bon::after{margin-left:-12px;margin-right:-12px}
+ #list button{grid-template-columns:40px minmax(0,1fr) auto;column-gap:8px}#list img,.noimg{width:40px;height:52px}
+ #list b{font-size:16px}#list .amt{font-size:15px}.btn{padding-left:8px;padding-right:8px}}
+@media (max-width:480px){#list b,#list .amt{grid-column:2/4}#list img,#list .noimg{grid-row:1/5}}
+@media (min-width:760px){dialog{height:92%}}
+</style>
 </body></html>
