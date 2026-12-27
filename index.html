@@ -80,7 +80,7 @@ main{padding-top:16px!important;padding-bottom:130px!important}
 </form></div></section>
 <nav class="bar"><div class="wrap">
 <label class="btn main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Tag billede<input id="cam" type="file" accept="image/*" capture="environment"></label>
-<label class="btn alt">Vælg fotos<input id="lib" type="file" accept="image/*" multiple></label>
+<label class="btn alt">Vælg fotos/PDF<input id="lib" type="file" accept="image/*,application/pdf" multiple></label>
 </div></nav>
 
 <style>
@@ -123,7 +123,7 @@ dialog::backdrop{background:#000a}
 <label class="f"><span>Varelinjer</span><textarea id="items"></textarea></label>
 <label class="f"><span>Note</span><textarea id="note" placeholder="Fx serienummer, eller hvor varen er"></textarea></label>
 </details>
-<label class="btn"><span>Tilføj et billede mere</span><input id="addimg" type="file" accept="image/*" multiple></label>
+<label class="btn"><span>Tilføj et billede mere</span><input id="addimg" type="file" accept="image/*,application/pdf" multiple></label>
 </div></form></dialog>
 
 <style>
@@ -233,10 +233,13 @@ const OD=(()=>{
   doc:p=>{const id=p.split('/')[1],path=DATA+'/'+id+'.json';return{
    async set(d){if(busy)await busy.catch(()=>{});await open();const f=await up(path,JSON.stringify(d,null,1),'overwrite');rows={...rows,[id]:{e:f.rev,d}};keep();emit()},
    async delete(){if(busy)await busy.catch(()=>{});await remove(path);rows={...rows};delete rows[id];keep();emit()}}}};
+ const BOX=DIR+'/Indbakke',ORIG=DIR+'/Originaler';
+ const move=async(from,to)=>(await rpc('files/move_v2',{from_path:from,to_path:to,autorename:true})).metadata.id;
  const assets={async upload(blob,name){await open();const f=await up(DIR+'/'+name,blob,'add');urls.set(f.id,URL.createObjectURL(blob));return{id:f.id}},
   async delete(id){try{const m=await rpc('files/get_metadata',{path:id});await remove(m.path_lower)}catch(e){if(!e.gone)throw e}}};
  async function full(id){if(urls.get(id)?.startsWith('blob:'))return urls.get(id);const u=URL.createObjectURL(new Blob([await down(id)],{type:'image/jpeg'}));urls.set(id,u);return u}
- return{token,cfg,login,back,load,db,assets,full,url:id=>urls.get(id)||'',signed:()=>!!LS.get('tok')}
+ return{key:()=>LS.get('tok')?.r,inbox:()=>kids(BOX).catch(e=>{if(e.gone)return[];throw e}),claim:f=>move(f.id,ORIG+'/'+f.name),unclaim:(id,name)=>move(id,BOX+'/'+name),
+  get:async(id,name)=>new File([await down(id)],name,{type:/\.pdf$/i.test(name)?'application/pdf':'image/jpeg'}),token,cfg,login,back,load,db,assets,full,url:id=>urls.get(id)||'',signed:()=>!!LS.get('tok')}
 })();
 /* Aflæsning på selve telefonen. Billedet sendes ikke til nogen aflæsningstjeneste. */
 const OCR={w:null,async lib(){if(!window.Tesseract)await new Promise((y,n)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';s.onload=y;s.onerror=()=>{s.remove();n(new Error('net'))};document.head.append(s)});
@@ -321,8 +324,28 @@ async function canvasOf(file){const u=URL.createObjectURL(file);try{const im=new
  const k=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(u)}}
 const jpeg=c=>new Promise((y,n)=>c.toBlob(b=>b?y(b):n(new Error('jpeg')),'image/jpeg',.82));
-async function addFiles(files){const me=cur;let bad=0;
- for(const f of files){try{const c=await canvasOf(f),blob=await jpeg(c),parts=[blob];if(cur!==me)return;me.shots.push({blob,parts,url:URL.createObjectURL(blob)})}catch{bad++}}
+/* PDF laves om til billeder, højst 5 sider */
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
+async function pages(file){if(!isPdf(file))return[file];const lib=await import(PDFJS+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';
+ const doc=await lib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,out=[];
+ for(let n=1;n<=Math.min(5,doc.numPages);n++){const pg=await doc.getPage(n),b=pg.getViewport({scale:1}),vp=pg.getViewport({scale:2000/Math.max(b.width,b.height)}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await pg.render({canvasContext:c.getContext('2d'),viewport:vp,background:'#fff'}).promise;out.push(await jpeg(c))}
+ return out}
+/* Filer sendt på mail ligger i Indbakke. Originalen flyttes først, så to telefoner ikke tager den samme */
+async function inbox(){if(inbox.busy)return;inbox.busy=true;let done=0,failed=0;
+ try{const ai=await claude.use('sample'),store=await claude.use('assets');
+  for(const f of await OD.inbox()){const moved=await OD.claim(f).catch(()=>null);if(!moved)continue;
+   try{say($('msg'),'Henter kvittering fra mail …');const blobs=[];for(const p of await pages(await OD.get(moved,f.name)))blobs.push(await jpeg(await canvasOf(p)));
+    const r=await ai.json('',{images:blobs}),ids=[];for(let i=0;i<blobs.length;i++)ids.push((await store.upload(blobs[i],'mail '+Date.now()+' '+(i+1)+'.jpg')).id);
+    const day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
+    await db.doc('receipts/'+db.collection('receipts').doc().id).set({store:r.store||'Ukendt butik',desc:r.desc||f.name,amount:Number.isFinite(r.amount)?r.amount:null,currency:r.currency||'DKK',date:day(r.date),returnBy:day(r.returnBy),cat:r.cat||'Andet',months:r.cat==='Dagligvarer'?0:24,no:r.no||'',items:Array.isArray(r.items)?r.items.join('\n'):r.items||'',note:'Modtaget på mail. Tjek oplysningerne.',images:ids,created:Date.now(),updated:Date.now()});done++}
+   catch(e){failed++;await OD.unclaim(moved,f.name).catch(()=>{})}}
+  if(done||failed)say($('msg'),(done?done+' kvittering(er) hentet fra mail. Tjek dem. ':'')+(failed?failed+' kunne ikke læses og ligger stadig i Indbakke.':''))
+ }catch{}finally{inbox.busy=false}}
+async function addFiles(files){const me=cur;let bad=0,list=[];
+ for(const f of files){try{list.push(...await pages(f))}catch{bad++}}
+ for(const f of list){try{const c=await canvasOf(f),blob=await jpeg(c),parts=[blob];if(cur!==me)return;me.shots.push({blob,parts,url:URL.createObjectURL(blob)})}catch{bad++}}
  if(cur!==me)return;shots();if(bad)say($('ferr'),'Et billede kunne ikke åbnes. Prøv med et andet billede.');}
 function shots(){$('shots').hidden=!cur.shots.length;$('shots').innerHTML=cur.shots.map((s,i)=>`<div><img alt="Kvittering, billede ${i+1}" src="${esc(s.url||img(s.id))}"><button type="button" data-i="${i}">Fjern</button></div>`).join('')}
 
@@ -428,11 +451,13 @@ $('sform').onsubmit=e=>{e.preventDefault();const app=$('app').value.trim();
  if(!/^[a-z0-9]{10,20}$/i.test(app))return say($('serr'),'Tjek din App key. Den består af bogstaver og tal.');
  LS.set('cfg',{app});LS.set('tok',null);LS.set('cache',null);gate('log')};
 $('re').onclick=()=>gate('app');$('log').onclick=()=>OD.login().catch(e=>gate('log','Login kræver, at siden ligger på en https-adresse.'));
+{const b=document.createElement('button');b.textContent='Kopiér e-mail-nøgle';b.style.cssText='background:none;color:var(--on);display:block;margin:4px auto';
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(OD.key());b.textContent='Kopieret. Del den ikke med andre.'}catch{b.textContent='Kunne ikke kopiere'}};$('out').before(b)}
 $('out').onclick=()=>{LS.set('tok',null);LS.set('cache',null);location.replace(HERE+addr())};
 /* Program-id ligger i adressen, så et ikon på hjemmeskærmen kan sættes op uden at taste det igen */
 const addr=()=>{const c=OD.cfg();return c.app?'?app='+encodeURIComponent(c.app):''};
 let last=0;
-async function sync(){last=Date.now();try{const bad=await OD.load();say($('msg'),bad?bad+' kvitteringer kunne ikke hentes. Åbn appen igen for at prøve.':'')}
+async function sync(){last=Date.now();try{const bad=await OD.load();say($('msg'),bad?bad+' kvitteringer kunne ikke hentes. Åbn appen igen for at prøve.':'');inbox()}
  catch(e){if(e.code==='login'){if(!cur)gate('log','Log ind igen for at fortsætte.')}else say($('msg'),e.status===403||e.status===404?'Der er ikke adgang til mappen. Tjek delingen i Dropbox.':'Dropbox kan ikke nås lige nu. Listen kan være gammel.');if(!loaded&&e.code!=='login')$('count').textContent='Ikke forbundet'}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&OD.signed()&&Date.now()-last>120000)sync()});
 (async()=>{
