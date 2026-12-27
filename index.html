@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="da"><head><meta charset="utf-8">
 <title>Mine kvitteringer</title>
-<meta name="theme-color" content="#005ca9">
+<meta name="theme-color" content="#0B1F3A">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kvitteringer"><meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&family=Sometype+Mono:wght@500;700&display=swap">
@@ -79,8 +79,8 @@ main{padding-top:16px!important;padding-bottom:130px!important}
 <details><summary>Sådan får du en App key</summary><ol><li>Åbn <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a>, og vælg Create app.</li><li>Vælg Scoped access og Full Dropbox, og giv appen et navn.</li><li>Under Permissions sætter du hak ved files.metadata.read, files.content.read og files.content.write. Tryk Submit.</li><li>Under Settings tilføjer du Redirect URI <code id="uri"></code></li><li>Kopiér App key hertil.</li></ol></details>
 </form></div></section>
 <nav class="bar"><div class="wrap">
-<label class="btn main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Tag billede<input id="cam" type="file" accept="image/*" capture="environment"></label>
-<label class="btn alt">Vælg fotos/PDF<input id="lib" type="file" accept="image/*,application/pdf" multiple></label>
+<label class="btn main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Scan kvittering<input id="cam" type="file" accept="image/*" capture="environment"></label>
+<label class="btn alt" title="Vælg fotos eller PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M12 12v6M9 15h6"/></svg><span class="sr">Vælg fotos eller PDF</span><input id="lib" type="file" accept="image/*,application/pdf" multiple></label>
 </div></nav>
 
 <style>
@@ -490,5 +490,47 @@ dialog{height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env
  #list b{font-size:16px}#list .amt{font-size:15px}.btn{padding-left:8px;padding-right:8px}}
 @media (max-width:480px){#list b,#list .amt{grid-column:2/4}#list img,#list .noimg{grid-row:1/5}}
 @media (min-width:760px){dialog{height:92%}}
+</style>
+<style>
+/* Enkelt mobildesign */
+:root{--bg:#005ca9;--paper:#00518f;--field:#004a85;--line:#ffffff24;--dim:#cfe1f3}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,.btn{border-radius:14px;font-weight:600;-webkit-tap-highlight-color:transparent}
+button:active,.btn:active{opacity:.7}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h1{font-weight:700;letter-spacing:-.02em}
+#q{height:46px;background:#ffffff1f;border-radius:13px;margin:16px 0 12px}#q::placeholder{color:var(--dim)}
+#chips{gap:6px}#chips button{box-shadow:none;background:#ffffff14;border-radius:99px;min-height:44px}
+#chips button[aria-pressed=true]{background:#fff;color:var(--btnt)}
+main{padding-top:6px!important}
+main .bon{background:none;padding:0;filter:none;margin:0}main .bon::before,main .bon::after{display:none}
+main .top{border:0;padding:6px 4px;color:var(--dim);font-size:14px}
+#list{background:var(--paper);border-radius:20px;overflow:hidden}#list:empty{display:none}
+#list button{padding:14px;border:0;border-radius:0;align-items:center;font-family:inherit}
+#list li+li button{border-top:1px solid var(--line)}
+#list img,#list .noimg{width:46px;height:56px;border-radius:10px;align-self:start}
+#list b{font-size:17px;font-weight:600}
+#list .amt{font:600 17px/1.3 inherit;font-family:inherit;font-variant-numeric:tabular-nums}
+#list .d{font-size:14px}
+#list .s{display:none}#list .s.warn{display:block;color:#ffd978;font-size:13px}
+.bar{background:linear-gradient(#005ca900,var(--bg) 35%);padding-top:22px}
+.bar .wrap{display:flex;gap:10px}
+.bar .main{flex:1;min-height:58px;border-radius:99px;font-size:17px;box-shadow:0 8px 24px #0004}
+.bar .alt{width:58px;height:58px;flex:none;border-radius:50%;padding:0;background:#ffffff26;display:flex;align-items:center;justify-content:center}
+.bar .alt svg{width:25px}
+input:not([type=file]):not(#q),select,textarea{border-radius:12px}
+dialog{animation:op .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes op{from{transform:translateY(40px);opacity:0}}
+@media (max-width:759px){dialog[open]{height:calc(100dvh - 10px);margin-top:10px;border-radius:22px 22px 0 0}}
+dialog::backdrop{background:#001b33b3}
+</style>
+<style>
+/* Marineblå farver, din blå som accent */
+:root{--bg:#0b1f3a;--paper:#16304f;--field:#1d3c61;--btn:#fff;--btnt:#005ca9;--line:#ffffff1f;--dim:#c3d1e3}
+html{background:var(--bg)}
+.bar{background:linear-gradient(#0b1f3a00,var(--bg) 35%)}
+.bar .alt{background:#005ca9}
+#list img,#list .noimg{background:var(--field)}
+dialog::backdrop{background:#020913b3}
 </style>
 </body></html>
