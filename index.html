@@ -306,10 +306,30 @@ function shown(){const w=$('q').value.toLowerCase().split(/\s+/).filter(Boolean)
  const l=rows.map(r=>({r,i:info(r)})).filter(x=>tests[filter](x.i)&&(!w.length||(h=>w.every(t=>h.includes(t)))(hay(x.r))));
  const next=i=>Math.min(...[i.rl,i.cl].filter(n=>n!=null&&n>=0),1e9);
  return l.sort((a,b)=>(s==='amt'?(b.r.amount||0)-(a.r.amount||0):s==='exp'?next(a.i)-next(b.i):0)||String(b.r.date).localeCompare(String(a.r.date))||(b.r.created||0)-(a.r.created||0))}
+/* Opdelt oversigt: Haster øverst, derefter foldbare grupper */
+let groupBy='month',open={};
+const item=({r,i})=>{const[s,w]=status(i);return `<li><button data-id="${esc(r.id)}">${r.images?.[0]?`<img loading="lazy" alt="" src="${esc(img(r.images[0]))}">`:'<span class="noimg"></span>'}<b>${esc(r.store||'Uden butik')}</b><span class="amt">${esc(kr(r.amount,r.currency))}</span><span class="d">${esc(r.desc||'')}</span><span class="s${w?' warn':''}">${esc(s)}</span></button></li>`};
+function grouped(l){
+ const flat=$('q').value.trim()||filter!=='alle'||$('sort').value==='amt'||$('sort').value==='exp';
+ $('by').hidden=!!flat||!l.length;
+ if(flat)return l.map(item).join('');
+ const now=new Date(),first=new Date(now.getFullYear(),now.getMonth()-11,1),G=new Map();
+ for(const x of l){const d=valid(x.r.date);let k,t;
+  if(groupBy==='store')k=t=x.r.store||'Uden butik';else if(groupBy==='cat')k=t=x.r.cat||'Andet';
+  else if(!d)k=t='Uden dato';else if(d<first)k=t=String(d.getFullYear());
+  else{k=x.r.date.slice(0,7);t=d.toLocaleDateString('da-DK',{month:'long',year:'numeric'});t=t[0].toUpperCase()+t.slice(1)}
+  (G.get(k)||G.set(k,{t,v:[]}).get(k)).v.push(x)}
+ const groups=[...G];if(groupBy!=='month')groups.sort((a,b)=>a[0].localeCompare(b[0],'da'));
+ const urgent=l.filter(({i})=>(i.rl!=null&&i.rl>=0&&i.rl<=14)||(i.cl!=null&&i.cl>=0&&i.cl<=60));
+ return(urgent.length?`<li class="gh hot">Haster</li>`+urgent.map(item).join(''):'')+groups.map(([k,g],n)=>{const o=open[k]??(groupBy==='month'&&n===0);
+  return`<li class="gh"><button data-g="${esc(k)}" aria-expanded="${o}"><span>${o?'▾':'▸'} ${esc(g.t)}</span><span>${g.v.length}</span></button></li>`+(o?g.v.map(item).join(''):'')}).join('')}
+{const n=document.createElement('div');n.id='by';n.hidden=true;
+ const show=()=>n.innerHTML=[['month','Måned'],['store','Butik'],['cat','Kategori']].map(([k,t])=>`<button data-b="${k}" aria-pressed="${k===groupBy}">${t}</button>`).join('');
+ show();$('list').before(n);n.onclick=e=>{const k=e.target.dataset.b;if(k){groupBy=k;open={};show();draw()}}}
 function draw(){
  if(!loaded)return;const l=shown();
  $('count').textContent=l.length===rows.length?rows.length+(rows.length===1?' kvittering':' kvitteringer'):l.length+' af '+rows.length;
- $('list').innerHTML=l.map(({r,i})=>{const[s,w]=status(i);return`<li><button data-id="${esc(r.id)}">${r.images?.[0]?`<img loading="lazy" alt="" src="${esc(img(r.images[0]))}">`:'<span class="noimg"></span>'}<b>${esc(r.store||'Uden butik')}</b><span class="amt">${esc(kr(r.amount,r.currency))}</span><span class="d">${esc(r.desc||'')}</span><span class="s${w?' warn':''}">${esc(s)}</span></button></li>`}).join('');
+ $('list').innerHTML=grouped(l);
  $('empty').hidden=!!l.length;
  const[h,p]=rows.length?['Ingen kvitteringer passer','Prøv et andet ord eller vælg filteret Alle.']:['Gem din første bon','Tag et billede af bonen. Du får et forslag til butik, beløb og beskrivelse, som du kan rette, før du gemmer.'];
  $('empty').children[0].textContent=h;$('empty').children[1].textContent=p;
@@ -421,7 +441,7 @@ $('q').oninput=$('sort').onchange=draw;
 for(const i of['cam','lib'])$(i).onchange=e=>{const f=[...e.target.files];e.target.value='';start(f)};
 $('addimg').onchange=async e=>{const f=[...e.target.files];e.target.value='';await addFiles(f);if(cur&&!cur.old&&cur.shots.some(s=>s.parts))read()};
 $('shots').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const[s]=cur.shots.splice(+i,1);if(s.id)cur.gone.push(s.id);if(s.url)URL.revokeObjectURL(s.url);shots()};
-$('list').onclick=e=>{const b=e.target.closest('button'),r=b&&rows.find(r=>r.id===b.dataset.id);if(r)openView(r)};
+$('list').onclick=e=>{const g=e.target.closest('[data-g]');if(g){open[g.dataset.g]=g.getAttribute('aria-expanded')!=='true';return draw()}const b=e.target.closest('button'),r=b&&rows.find(r=>r.id===b.dataset.id);if(r)openView(r)};
 $('form').addEventListener('input',e=>{if(F.includes(e.target.id)&&cur){cur.touched.add(e.target.id);sug(e.target.id,false)}});
 $('form').addEventListener('cancel',e=>{if(e.target===$('form')){e.preventDefault();if(!$('cancel').disabled)closeForm()}});
 $('form').querySelector('form').onsubmit=e=>{e.preventDefault();if(!$('save').disabled)save()};
@@ -532,5 +552,13 @@ html{background:var(--bg)}
 .bar .alt{background:#005ca9}
 #list img,#list .noimg{background:var(--field)}
 dialog::backdrop{background:#020913b3}
+</style>
+<style>
+#by{display:flex;gap:4px;background:var(--paper);border-radius:14px;padding:4px;margin-bottom:10px}#by[hidden]{display:none}
+#by button{flex:1;min-height:40px;background:none;border:0;color:var(--dim);border-radius:11px}
+#by button[aria-pressed=true]{background:#fff;color:var(--btnt)}
+#list .gh{background:var(--field)}
+#list .gh button{display:flex;justify-content:space-between;width:100%;min-height:48px;color:var(--ink);font-weight:600}
+#list li.hot{padding:12px 14px;font-weight:700;color:#ffd978}
 </style>
 </body></html>
